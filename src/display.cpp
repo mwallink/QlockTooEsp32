@@ -1,6 +1,13 @@
 #include "display.h"
 #include "configservice.h"
+#include "matrixmapping.h"
 #include <NeoPixelBrightnessBus.h>
+
+#ifdef BOARD_QLOCKTOO
+#include "settings.h"
+static_assert(MATRIX_MODE == RIGHT_TO_LEFT || MATRIX_MODE == LEFT_TO_RIGHT || MATRIX_MODE == FREESTYLE_RICK,
+              "Unsupported matrix mode");
+#endif
 
 #ifndef _swap_int16_t
 #define _swap_int16_t(a, b) \
@@ -14,34 +21,20 @@
 namespace qlocktoo {
     // x and y are 1-based, origin at the lower left corner.
     static uint16_t getLedByCoordinate(uint16_t x, uint16_t y) {
-        x--;
-        y--;
 #ifdef BOARD_FREESTYLE
-        static uint8_t mapping[11][10] = {
-            {73, 80, 102, 96, 58, 51, 22, 7, 30, 0},
-            {81, 66, 65, 88, 89, 15, 14, 44, 43, 37},
-            {72, 103, 82, 59, 95, 21, 50, 29, 6, 38},
-            {74, 79, 101, 97, 57, 52, 23, 8, 31, 1},
-            {104, 67, 64, 87, 90, 16, 13, 45, 42, 36},
-            {71, 109, 83, 60, 94, 20, 49, 28, 5, 39},
-            {75, 78, 100, 98, 56, 53, 24, 9, 32, 2},
-            {105, 68, 63, 86, 91, 17, 12, 46, 41, 35},
-            {70, 108, 84, 61, 93, 19, 48, 27, 4, 40},
-            {76, 77, 107, 99, 55, 54, 25, 10, 33, 3},
-            {106, 69, 62, 85, 92, 18, 11, 47, 26, 34}};
-            
-            return mapping[x][y];
-
+        return matrixmapping::ledIndex(FREESTYLE_RICK, x, y);
 #endif
 #ifdef BOARD_WS2811
-            if (y%2 == 0) {
-                return (Display::HEIGHT - y) * Display::WIDTH - x - 1; 
-            } else {
-                return (Display::HEIGHT - 1 - y) * Display::WIDTH + x; 
-            }
+        x--;
+        y--;
+        if (y % 2 == 0) {
+            return (Display::HEIGHT - y) * Display::WIDTH - x - 1;
+        } else {
+            return (Display::HEIGHT - 1 - y) * Display::WIDTH + x;
+        }
 #endif
 #ifdef BOARD_QLOCKTOO
-        return (Display::HEIGHT - 1 - y) * Display::WIDTH + (Display::WIDTH - 1 - x);
+        return matrixmapping::ledIndex(MATRIX_MODE, x, y);
 #endif
     }
     

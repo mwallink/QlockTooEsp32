@@ -29,6 +29,11 @@ if it cannot connect, the setup access point becomes available.
 The `live-qlocktoo` and `usb-qlocktoo` environments target the 114-pixel
 SK6812 layout on GPIO 25. Build the portal with `npm ci` and
 `npm run build:prod` in `qlocktoo-portal` before building the filesystem image.
+For these environments, select `RIGHT_TO_LEFT` (the default), `LEFT_TO_RIGHT`,
+or `FREESTYLE_RICK` with `MATRIX_MODE` in `include/settings.h`. Coordinates are
+1-based with their origin at the lower left; the left-to-right mapping corrects
+duplicate indices in the old table. The other hardware environments retain
+their own mappings.
 
 **Do not OTA-upload this merged firmware to the existing installation without
 checking the partition layout.** The upstream `partition_table.csv` changes
