@@ -1,15 +1,164 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="nl">
 <head>
-  <meta charset="utf-8">
-  <title>Qlocktoo Portal</title>
-  <base href="/">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" type="image/x-icon" href="favicon.ico">
-  <link href="https://fonts.googleapis.com/css?family=Roboto:300,400,500&display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>QlockT</title>
+<style>/*STYLE*/</style>
 </head>
-<body class="mat-typography">
-  <app-root></app-root>
+<body>
+<header>QlockToo</header>
+<main>
+  <nav>
+    <button data-mode="clock">Clock</button>
+    <button data-mode="images">Images</button>
+    <button data-mode="fun">Fun</button>
+    <button data-mode="settings">Settings</button>
+  </nav>
+
+  <p id="hint">Kies een modus</p>
+
+  <section id="clock" hidden>
+    <h1>Clock</h1>
+    <details data-color="all"><summary>Alles</summary></details>
+    <details data-color="colorItIs"><summary>Het is</summary></details>
+    <details data-color="colorWords"><summary>Vijf/tien/kwart/voor/over/half</summary></details>
+    <details data-color="colorHour"><summary>Uur van de dag</summary></details>
+    <details data-color="colorMinutes"><summary>Hoek minuten</summary></details>
+    <details id="effects" class="options-panel">
+      <summary>Overgangen</summary>
+      <div class="effect" data-effect="fade">
+        <label><input type="checkbox" data-field="enabled"> Fade</label>
+        <label class="option">Vertraging <input type="range" data-field="duration" min="0.5" max="10" step="0.5"><output></output> s</label>
+      </div>
+      <div class="effect" data-effect="snake">
+        <label><input type="checkbox" data-field="enabled"> Snake</label>
+        <label class="option">Snelheid <input type="range" data-field="speed" min="1" max="10" step="1"><output></output> stappen/sec</label>
+      </div>
+      <div class="effect" data-effect="gravity">
+        <label><input type="checkbox" data-field="enabled"> Gravity</label>
+        <label class="option"><input type="checkbox" data-field="together"> Alle letters tegelijk</label>
+        <label class="option"><input type="checkbox" data-field="reverse"> Omhoog (reverse)</label>
+        <label class="option">Snelheid <input type="range" data-field="speed" min="1" max="20" step="1"><output></output> pixels/sec</label>
+      </div>
+      <div class="effect" data-effect="matrix">
+        <label><input type="checkbox" data-field="enabled"> Matrix</label>
+        <label class="option">Snelheid <input type="range" data-field="speed" min="1" max="20" step="1"><output></output> rijen/sec</label>
+      </div>
+      <div class="effect" data-effect="wipe">
+        <label><input type="checkbox" data-field="enabled"> Wipe</label>
+        <label class="option">Snelheid <input type="range" data-field="speed" min="1" max="20" step="1"><output></output> pixels/sec</label>
+      </div>
+      <div class="effect" data-effect="typewriter">
+        <label><input type="checkbox" data-field="enabled"> Typewriter</label>
+        <label class="option">Snelheid <input type="range" data-field="speed" min="1" max="30" step="1"><output></output> letters/sec</label>
+      </div>
+      <div class="effect" data-effect="ripple">
+        <label><input type="checkbox" data-field="enabled"> Ripple</label>
+        <label class="option">Snelheid <input type="range" data-field="speed" min="1" max="20" step="1"><output></output> pixels/sec</label>
+      </div>
+      <div class="effect" data-effect="burn">
+        <label><input type="checkbox" data-field="enabled"> Burn</label>
+        <label class="option">Snelheid <input type="range" data-field="speed" min="1" max="20" step="1"><output></output> rijen/sec</label>
+      </div>
+      <div class="effect" data-effect="scramble">
+        <label><input type="checkbox" data-field="enabled"> Scramble</label>
+        <label class="option">Snelheid <input type="range" data-field="speed" min="1" max="60" step="1"><output></output> letters/sec</label>
+      </div>
+      <div class="effect" data-effect="image">
+        <label><input type="checkbox" data-field="enabled"> Plaatje</label>
+        <label class="option">Duur <input type="range" data-field="duration" min="10" max="60" step="1"><output></output> s</label>
+        <div id="image-choices" class="option"></div>
+      </div>
+    </details>
+    <details id="ambient" class="options-panel">
+      <summary>Effecten</summary>
+      <div class="effect" data-ambient="none">
+        <label><input type="radio" name="ambient" value="none"> None</label>
+      </div>
+      <div class="effect" data-ambient="snow">
+        <label><input type="radio" name="ambient" value="snow"> Falling snow</label>
+        <label class="option">Intensiteit <input type="range" data-field="intensity" min="1" max="10" step="1"><output></output></label>
+        <label class="option">Snelheid <input type="range" data-field="speed" min="1" max="10" step="1"><output></output> rijen/sec</label>
+        <label class="option">Helderheid <input type="range" data-field="brightness" min="1" max="10" step="1"><output></output></label>
+      </div>
+      <div class="effect" data-ambient="twinkle">
+        <label><input type="radio" name="ambient" value="twinkle"> Twinkle lights</label>
+        <label class="option">Intensiteit <input type="range" data-field="intensity" min="1" max="10" step="1"><output></output></label>
+        <label class="option">Snelheid <input type="range" data-field="speed" min="1" max="10" step="1"><output></output></label>
+        <label class="option">Helderheid <input type="range" data-field="brightness" min="1" max="10" step="1"><output></output></label>
+      </div>
+    </details>
+    <details id="options">
+      <summary>Opties</summary>
+      <label><input type="checkbox" data-option="showMinutes"> Toon minuten</label>
+      <label><input type="checkbox" data-option="dimAtNight"> Dim wanneer donker</label>
+      <label class="option">Van <input type="number" data-option="dimFromHour" min="0" max="23" step="1"> tot <input type="number" data-option="dimToHour" min="0" max="23" step="1"> uur</label>
+      <label><input type="checkbox" data-option="newYearCountdown"> Aftellen nieuwjaar (laatste minuut)</label>
+    </details>
+  </section>
+
+  <section id="images" hidden>
+    <h1>Images</h1>
+    <div id="gallery-view">
+      <div id="gallery" class="gallery"></div>
+      <button id="new-image" class="primary">Nieuw plaatje</button>
+    </div>
+    <div id="editor" hidden>
+      <input id="image-name" type="text" maxlength="24" placeholder="Naam" autocomplete="off">
+      <canvas id="grid" width="440" height="400"></canvas>
+      <div id="image-picker" class="picker"></div>
+      <div class="actions">
+        <button id="eraser">Gum</button>
+        <button id="reset-image">Reset</button>
+        <button id="close-editor">Sluiten</button>
+        <button id="save-image" class="primary">Opslaan</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="fun" hidden>
+    <h1>Fun</h1>
+    <div class="choices">
+      <button data-mode="swirl">Swirl</button>
+      <button data-mode="matrix">Matrix</button>
+      <button data-mode="fireworks">Fireworks</button>
+      <button data-mode="plasma">Plasma</button>
+      <button data-mode="pong">Pong</button>
+    </div>
+  </section>
+
+  <section id="settings" hidden>
+    <h1>Settings</h1>
+    <h2>Network configuration</h2>
+    <form>
+      <label>SSID <input name="ssid" placeholder="mynetwork" required></label>
+      <label>Password <input name="password" placeholder="secret1234"></label>
+      <label>Hostname <input name="hostname" placeholder="qlocktoo" required></label>
+      <button type="submit" disabled>Submit</button>
+    </form>
+    <h2>Debug</h2>
+    <div class="choices">
+      <button data-mode="ledtest">Ledtest</button>
+    </div>
+    <h2>Simulate transition</h2>
+    <div class="choices">
+      <button data-simulate="fade">Fade</button>
+      <button data-simulate="snake">Snake</button>
+      <button data-simulate="gravity">Gravity</button>
+      <button data-simulate="matrix">Matrix</button>
+      <button data-simulate="wipe">Wipe</button>
+      <button data-simulate="typewriter">Typewriter</button>
+      <button data-simulate="ripple">Ripple</button>
+      <button data-simulate="burn">Burn</button>
+      <button data-simulate="scramble">Scramble</button>
+      <button data-simulate="image">Image</button>
+    </div>
+  </section>
+</main>
+<footer>Frontend: __VERSION__ &middot; Backend: <span id="backend">unknown</span></footer>
+<script>/*IRO*/</script>
+<script>/*APP*/</script>
 </body>
 </html>

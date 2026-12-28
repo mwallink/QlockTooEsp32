@@ -1,12 +1,13 @@
 #include "app.h"
+#include <string>
 
-namespace qlocktoo {
-    void App::handle() {
-        if (! initialized) {
-            setup();
-            initialized = true;
-        }
+using namespace qlocktoo;
 
-        loop();
+void App::handle() {
+    if (! initialized) {
+        setup();
+        initialized = true;
     }
+
+    loop();
 }

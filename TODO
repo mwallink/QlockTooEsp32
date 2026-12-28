@@ -1,47 +1,7 @@
-FIX COLOR ISSUES door RMT-feature te gebruiken??
-- ligt aan de gebruikte ledstrip - die is ook buggy op de Arduino Uno
-
-
-
-============
-
-Bugs
-[ ] - Wifi animation tijdens OTA
-
-
-Display
-[x] - display buffer obv X,Y
-
-
-Animation (&display)
-[ ] - interface die het display kan beschrijven
-
-Clock
-[ ] - obv tijd het display updaten
-
-
-
-Tasks:
-======
-[x] - webserver
-[ ] - ps4 controller
-[x] - app (input queue)
-[x] - debugtask? ()
-
-
-
-Flow:
-=====
-[ ] - boot: print versie etc naar Serial
-[ ] - boot: init config (config class instantieren, meer niet)
-[x] - boot: setup display: clear
-[ ] - boot: setup WifiEventHandler -> luister naar state
-[ ] - boot: setup WiFi -> state = NO_WIFI --> showAnimation(Animation.NO_WIFI)
-[x] - boot: setup OTA 
-[x] - boot: setup NTP
-[x] - boot: setup Display
-[x] - boot: setup webserver (heeft al eigen task??)
-
+Prio's:
+- store clockkleuren to flash
+  - Check ook of de clockconfig niet wordt ingeladen VOORDAT de configuratie correct is ingelezen vanuit flash
+- bouw release
 
 
 ==================================
@@ -52,15 +12,11 @@ Prio:
       - /api/config -> {status: uninitialized}
 [ ] 
 [ ] - klok-pagina uitbreiden met settings:
-      - Het is: kleur
-      - tussenwoorden: kleur
-      - uur: kleur
-      - transition: none, fade, ?
-      - Tijdzone via: https://github.com/nayarsystems/posix_tz_db
-[ ] - 
-[ ] - 
-[ ] - 
-[ ] - 
+[x]   - Het is: kleur
+[x]   - tussenwoorden: kleur
+[x]   - uur: kleur
+[ ]   - transition: none, fade, ?
+[ ]   - Tijdzone via: https://github.com/nayarsystems/posix_tz_db
 
 
 # Fix flashsize:
@@ -80,11 +36,6 @@ Features
       - autodim
         - op tijd
         - lichtsensor
-
-[ ] - Wifi
-      - standaard uit, af en toe aan om tijd op te halen
-      - aan te zetten als de klok op 'dev'-mode wordt gezet
-      - kort aan om de tijd op te halen
 
 [ ] - HTTP
       - Pagina met settings
@@ -117,10 +68,6 @@ Features
 [v] - OTA-logger
     - UDP ?
     - via #define in/uit te schakelen
-
-
-
-
 
 Bootanimation -> Clock
 

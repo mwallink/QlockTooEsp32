@@ -1,5 +1,13 @@
 #include "display.h"
+#include "configservice.h"
+#include "matrixmapping.h"
 #include <NeoPixelBrightnessBus.h>
+
+#ifdef BOARD_QLOCKTOO
+#include "settings.h"
+static_assert(MATRIX_MODE == RIGHT_TO_LEFT || MATRIX_MODE == LEFT_TO_RIGHT || MATRIX_MODE == FREESTYLE_RICK,
+              "Unsupported matrix mode");
+#endif
 
 #ifndef _swap_int16_t
 #define _swap_int16_t(a, b) \
@@ -11,67 +19,50 @@
 #endif
 
 namespace qlocktoo {
+    // x and y are 1-based, origin at the lower left corner.
     static uint16_t getLedByCoordinate(uint16_t x, uint16_t y) {
-        static uint8_t mapping_rick[11][10] = {
-            {73, 80, 102, 96, 58, 51, 22, 7, 30, 0},
-            {81, 66, 65, 88, 89, 15, 14, 44, 43, 37},
-            {72, 103, 82, 59, 95, 21, 50, 29, 6, 38},
-            {74, 79, 101, 97, 57, 52, 23, 8, 31, 1},
-            {104, 67, 64, 87, 90, 16, 13, 45, 42, 36},
-            {71, 109, 83, 60, 94, 20, 49, 28, 5, 39},
-            {75, 78, 100, 98, 56, 53, 24, 9, 32, 2},
-            {105, 68, 63, 86, 91, 17, 12, 46, 41, 35},
-            {70, 108, 84, 61, 93, 19, 48, 27, 4, 40},
-            {76, 77, 107, 99, 55, 54, 25, 10, 33, 3},
-            {106, 69, 62, 85, 92, 18, 11, 47, 26, 34}};
-
-        static uint8_t mapping_left[11][10] = {
-            {0 ,  1,  2,  3,  4,  5,  6,  7,  8,  9},
-            {10, 11, 12, 13, 14, 15, 16, 17, 18, 19},
-            {20, 21, 22, 23, 24, 25, 26, 27, 28, 29},
-            {30, 33, 32, 33, 34, 35, 36, 37, 38, 39},
-            {40, 44, 42, 43, 44, 45, 46, 47, 48, 49},
-            {50, 55, 52, 53, 54, 55, 56, 57, 58, 59},
-            {60, 66, 62, 63, 64, 65, 66, 67, 68, 69},
-            {70, 77, 72, 73, 74, 75, 76, 77, 78, 79},
-            {80, 88, 82, 83, 84, 85, 86, 87, 88, 89},
-            {90, 99, 92, 93, 94, 95, 96, 97, 98, 99},
-            {100, 101, 102, 103, 104, 105, 106, 107, 108, 109}
-        };
-
-        static uint8_t mapping_right[11][10] = {
-            {9 ,  8,  7,  6,  5,  4,  3,  2,  1,  0},
-            {19, 18, 17, 16, 15, 14, 13, 12, 11, 10},
-            {29, 28, 27, 26, 25, 24, 23, 22, 21, 20},
-            {39, 38, 37, 36, 35, 34, 33, 32, 31, 30},
-            {49, 48, 47, 46, 45, 44, 43, 42, 41, 40},
-            {59, 58, 57, 56, 55, 54, 53, 52, 51, 50},
-            {69, 68, 67, 66, 65, 64, 63, 62, 61, 60},
-            {79, 78, 77, 76, 75, 74, 73, 72, 71, 70},
-            {89, 88, 87, 86, 85, 84, 83, 82, 81, 80},
-            {99, 98, 97, 96, 95, 94, 93, 92, 91, 90},
-            {109, 108, 107, 106, 105, 104, 103, 102, 101, 100}
-        };
-
-
-
-        return mapping_right[x][9 - y];
+#ifdef BOARD_FREESTYLE
+        return matrixmapping::ledIndex(FREESTYLE_RICK, x, y);
+#endif
+#ifdef BOARD_WS2811
+        x--;
+        y--;
+        if (y % 2 == 0) {
+            return (Display::HEIGHT - y) * Display::WIDTH - x - 1;
+        } else {
+            return (Display::HEIGHT - 1 - y) * Display::WIDTH + x;
+        }
+#endif
+#ifdef BOARD_QLOCKTOO
+        return matrixmapping::ledIndex(MATRIX_MODE, x, y);
+#endif
     }
-
-
-    NeoPixelBus<NeoGrbwFeature, NeoSk6812Method> Display::realDisplay(114, LEDSTRIP_PIN);
+    
+    NeoPixelBus<COLOR_FEATURE, NEOPIXEL_METHOD> Display::realDisplay(LEDS_IN_LEDSTRIP, LEDSTRIP_PIN);
     bool Display::initialized = false;
+    float Display::dimFactor = 1.0f;
 
     void Display::begin() {
         if (!initialized) {
-            RgbColor dark(2, 2, 0);
+            RgbColor initColor(2, 2, 0);
             realDisplay.Begin();
-            // realDisplay.SetBrightness(255);
-            realDisplay.ClearTo(dark);
+            realDisplay.ClearTo(initColor);
             realDisplay.Show();
-            // realDisplay.setRemapFunction(getLedByCoordinate);
-            // realDisplay.Begin begin(LEDSTRIP_PIN, WIDTH * HEIGHT);
             initialized = true;
+
+#ifdef BOARD_FREESTYLE
+            /**
+             * 'Freestyle' hardware layout has non-addressable led's indicating 1 to 4 minutes after the displayed text.
+             */
+            pinMode(MINUTE_1_PIN, OUTPUT);
+            pinMode(MINUTE_2_PIN, OUTPUT);
+            pinMode(MINUTE_3_PIN, OUTPUT);
+            pinMode(MINUTE_4_PIN, OUTPUT);
+            digitalWrite(MINUTE_1_PIN, LOW);
+            digitalWrite(MINUTE_2_PIN, LOW);
+            digitalWrite(MINUTE_3_PIN, LOW);
+            digitalWrite(MINUTE_4_PIN, LOW);
+#endif            
         }
     }
 
@@ -80,7 +71,21 @@ namespace qlocktoo {
     };
 
     void Display::drawPixel(int16_t index, NeoGrbwFeature::ColorObject c) {
-        realDisplay.SetPixelColor(index, c);
+#ifdef BOARD_WS2811
+        realDisplay.SetPixelColor(index, RgbColor(
+            max(c.R, c.W) / 4 * dimFactor,
+            max(c.G, c.W) / 4 * dimFactor,
+            max(c.B, c.W) / 4 * dimFactor
+        ));
+#else
+#ifdef BOARD_QLOCKTOO
+        if (c.W == 0 && c.R == c.G && c.G == c.B) {
+            realDisplay.SetPixelColor(index, RgbwColor(0, 0, 0, c.R * dimFactor));
+            return;
+        }
+#endif
+        realDisplay.SetPixelColor(index, RgbwColor(c.R * dimFactor, c.G * dimFactor, c.B * dimFactor, c.W * dimFactor));
+#endif
     }
 
     void Display::drawLine(int16_t x0, int16_t y0, int16_t x1, int16_t y1, NeoGrbwFeature::ColorObject color) {
@@ -120,5 +125,61 @@ namespace qlocktoo {
                 err += dx;
             }
         }
+    }
+
+    void Display::drawImage(Image &image) {
+        for (uint8_t y = 1; y <= Display::HEIGHT; y++) {
+            for (uint8_t x = 1; x <= Display::WIDTH; x++) {
+                drawPixel(x, y, image.getColor({ x, y }));
+            }
+        }
+    }
+
+    void Display::writeMinute1(boolean enabled) {
+        #ifdef BOARD_FREESTYLE
+        digitalWrite(MINUTE_1_PIN, enabled);
+        #endif
+        #ifdef BOARD_WS2811
+        drawPixel(HEIGHT*WIDTH + 0, HsbColor(0.0f, 0.0f, enabled ? (float)getbrightness() / 255.0f : 0.0f));
+        #endif
+        #ifdef BOARD_QLOCKTOO
+        drawPixel(113, enabled ? ConfigService::MINUTE_COLOR : HsbColor(0.0f, 0.0f, 0.0f));
+        #endif
+    }
+
+    void Display::writeMinute2(boolean enabled) {
+        #ifdef BOARD_FREESTYLE
+        digitalWrite(MINUTE_2_PIN, enabled);
+        #endif
+        #ifdef BOARD_WS2811
+        drawPixel(HEIGHT*WIDTH + 1, HsbColor(0.0f, 0.0f, enabled ? (float)getbrightness() / 255.0f : 0.0f));
+        #endif
+        #ifdef BOARD_QLOCKTOO
+        drawPixel(112, enabled ? ConfigService::MINUTE_COLOR : HsbColor(0.0f, 0.0f, 0.0f));
+        #endif
+    }
+
+    void Display::writeMinute3(boolean enabled) {
+        #ifdef BOARD_FREESTYLE
+        digitalWrite(MINUTE_3_PIN, enabled);
+        #endif
+        #ifdef BOARD_WS2811
+        drawPixel(HEIGHT*WIDTH + 2, HsbColor(0.0f, 0.0f, enabled ? (float)getbrightness() / 255.0f : 0.0f));
+        #endif
+        #ifdef BOARD_QLOCKTOO
+        drawPixel(111, enabled ? ConfigService::MINUTE_COLOR : HsbColor(0.0f, 0.0f, 0.0f));
+        #endif
+    }
+
+    void Display::writeMinute4(boolean enabled) {
+        #ifdef BOARD_FREESTYLE
+        digitalWrite(MINUTE_4_PIN, enabled);
+        #endif
+        #ifdef BOARD_WS2811
+        drawPixel(HEIGHT*WIDTH + 3, HsbColor(0.0f, 0.0f, enabled ? (float)getbrightness() / 255.0f : 0.0f));
+        #endif
+        #ifdef BOARD_QLOCKTOO
+        drawPixel(110, enabled ? ConfigService::MINUTE_COLOR : HsbColor(0.0f, 0.0f, 0.0f));
+        #endif
     }
 }

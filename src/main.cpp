@@ -1,116 +1,87 @@
-#define VERSION         "0.2"
-
-// #define CONFIG_FREERTOS_USE_TRACE_FACILITY              1
-// #define CONFIG_FREERTOS_USE_STATS_FORMATTING_FUNCTIONS  1
-
 #define USE_MDNS        1
 #define HOST_NAME       "qlocktoo"
 
 //#define DEBUG_DISABLED // uncomment for production release
 #define WEBSOCKET_DISABLED // disbale logging via websockets
-// #include "utils/split.h"
 
 #include <Arduino.h>
 #include <ArduinoOTA.h>
 #include <WiFiClient.h>
-#include <RemoteDebugger.h> 
+#include <memory>
 #include <string>
 #include <utility>
 #include "utils/stringutils.h"
 #include "nvs_flash.h"
 #include "nvs.h"
-
-#include <WiFi.h>
-#include <WiFiClient.h>
+#include "wifimanager.h"
 #include <DNSServer.h>
 #include "ESPmDNS.h"
-// #include <WiFiUdp.h>
-#include "control.h"
+#include "mode.h"
 #include "webinterface.h"
-#include "swirl.h"
-#include "clock.h"
+#include "apps/ledtest.h"
+#include "apps/swirl.h"
+#include "apps/matrixrain.h"
+#include "apps/fireworks.h"
+#include "apps/plasma.h"
+#include "apps/pong.h"
+#include "apps/clock.h"
+#include "apps/countdown.h"
+#include "configservice.h"
+#include "apps/imageviewer.h"
 #include "tz.h"
 #include "image.h"
+#include "imagestore.h"
 #include "animation.h"
-
+#include "buildinfo.h"
 #include <SPIFFS.h>
 
-#if __has_include("wifipassword.h")
-#include "wifipassword.h"
-#define QLOCKTOO_HAS_WIFI_CREDENTIALS
-#endif
-
-
-#define NTP_TIMEOUT 1500
 
 using namespace qlocktoo;
 using namespace std;
 
-const char* build_str = "Version: " VERSION " " __DATE__ " " __TIME__;
-const uint8_t   timeZone        = 1;     // Central European Time
+const uint8_t   timeZone = 1;     // Central European Time
 int8_t minutesTimeZone = 0;
 const PROGMEM char *ntpServer = "pool.ntp.org";
-
-RemoteDebug Debug;
-Webinterface webinterface(80, Debug);
+static constexpr const char* LOG_TAG = "main";
 
 void changeMode(qlocktoo::Mode mode);
 void listPartitions();
 void listFiles();
-void runAppTask(void * parameter);
-void runImportantStuffTask(void * parameter);
 
-TaskHandle_t currentAppTask = NULL;
 App* currentApp = NULL;
-qlocktoo::Mode currentMode = qlocktoo::NOT_SET;
+qlocktoo::Mode currentMode = Mode::WifiConnecting;
+WifiManager Wifi;
+Webinterface webinterface(80);
+
 
 /**
  * FreeRTOS stuff
  */
+void runAppTask(void * parameter);
+void runOtaTask(void * parameter);
+TaskHandle_t otaTask = NULL;
+TaskHandle_t currentAppTask = NULL;
 QueueHandle_t xChangeAppQueue = NULL;
-QueueHandle_t xClockConfigQueue = NULL;
-
+QueueHandle_t xWifiConfigChangedQueue = NULL;
 
 void setupWifi() {
-  debugI("Connecting to Wifi...");
-  Serial.println("Connecting to Wifi...");
-  WiFi.mode(WIFI_STA);
-#ifdef QLOCKTOO_HAS_WIFI_CREDENTIALS
-  WiFi.begin(ssid, password);
-#else
-  Serial.println("Using Wi-Fi credentials saved on the ESP32");
-  WiFi.begin();
-#endif
-
-  while (WiFi.waitForConnectResult() != WL_CONNECTED) {
-    debugE("Connection Failed! Rebooting...");
-    Serial.println("Wi-Fi connection failed; rebooting");
-    delay(5000);
-    ESP.restart();
-  }
-  debugI("Wifi connected");
-  Serial.print("Wifi connected: ");
-  Serial.println(WiFi.localIP());
-
+  ESP_LOGI(LOG_TAG, "Connecting to Wifi...");
+  Wifi.begin();
+  ESP_LOGI(LOG_TAG, "Wifi connected: %s", WiFi.localIP().toString());
 
   #if defined USE_MDNS && defined HOST_NAME
 	if (MDNS.begin(HOST_NAME)) {
-		debugI("* MDNS responder started. Hostname -> ");
-		debugI(HOST_NAME);
+		ESP_LOGI(LOG_TAG, "* MDNS responder started. Hostname: %s", HOST_NAME);
     MDNS.addService("http", "tcp", 80);
     MDNS.addService("telnet", "tcp", 23);
 	}
   #else
-  debugI("mDNS disabled");
+  ESP_LOGI(LOG_TAG, "mDNS disabled");
   #endif
 }
 
 void setupNTP() {
-  // const long  gmtOffset_sec = 3600;
-  // const int   daylightOffset_sec = 3600;
-  // configTime(gmtOffset_sec, daylightOffset_sec, ntpServer);
-
-  configTzTime(getTimezone().c_str(), "pool.ntp.org");
+  configTzTime(getTimezone().c_str(), ntpServer);
 }
 
 void setupOTA() {
@@ -126,219 +97,198 @@ void setupOTA() {
 
       // Unmount SPIFFS
       SPIFFS.end();
-      changeMode(qlocktoo::WIFI_ANIMATION);
-      Serial.println("Start updating " + type);
+      changeMode(Mode::OTAinProgress);
+      ESP_LOGI(LOG_TAG, "Start updating %s", type);
     })
     .onEnd([]() {
-      Serial.println("\nEnd");
+      ESP_LOGI(LOG_TAG, "\nEnd");
     })
     .onProgress([](unsigned int progress, unsigned int total) {
-      Serial.printf("Progress: %u%%\r", (progress / (total / 100)));
+      ESP_LOGI(LOG_TAG, "Progress: %u%%", (progress / (total / 100)));
     })
     .onError([](ota_error_t error) {
-      Serial.printf("Error[%u]: ", error);
-      if (error == OTA_AUTH_ERROR) Serial.println("Auth Failed");
-      else if (error == OTA_BEGIN_ERROR) Serial.println("Begin Failed");
-      else if (error == OTA_CONNECT_ERROR) Serial.println("Connect Failed");
-      else if (error == OTA_RECEIVE_ERROR) Serial.println("Receive Failed");
-      else if (error == OTA_END_ERROR) Serial.println("End Failed");
-      changeMode(qlocktoo::Mode::ERROR);
+      ESP_LOGE(LOG_TAG, "Error[%u]: ", error);
+      if (error == OTA_AUTH_ERROR) ESP_LOGE(LOG_TAG, "Auth Failed");
+      else if (error == OTA_BEGIN_ERROR) ESP_LOGE(LOG_TAG, "Begin Failed");
+      else if (error == OTA_CONNECT_ERROR) ESP_LOGE(LOG_TAG, "Connect Failed");
+      else if (error == OTA_RECEIVE_ERROR) ESP_LOGE(LOG_TAG, "Receive Failed");
+      else if (error == OTA_END_ERROR) ESP_LOGE(LOG_TAG, "End Failed");
+      changeMode(Mode::Error);
       delay(5000);
     });
 
   ArduinoOTA.begin();
 }
 
-void setupDisplay() {
+void setup() {
+  Serial.begin(115200);
+  ESP_LOGI(LOG_TAG, "QlockToo version %s", BuildInfo::version);
+  if (!SPIFFS.begin(true)) {
+    ESP_LOGE(LOG_TAG, "SPIFFS cannot be opened\n");
+  };
+  ImageStore::begin();
+  ESP_LOGI(LOG_TAG, "Setup RTOS queues");
+  xChangeAppQueue = xQueueCreate(1, sizeof(Mode));
+  xWifiConfigChangedQueue = xQueueCreate(1, sizeof(NetworkConfig));
+  ESP_LOGI(LOG_TAG, "Setup persistent configuration");
+  ConfigService::init();
+  ESP_LOGI(LOG_TAG, "Setup Wifi");
+  setupWifi();
+  ESP_LOGI(LOG_TAG, "Setup OTA");
+  setupOTA();
+  ESP_LOGI(LOG_TAG, "Setup LED Display");
   Display::begin();
+  ESP_LOGI(LOG_TAG, "Setup NTP");
+  setupNTP();
+  ESP_LOGI(LOG_TAG, "Setup Webinterface");
+  webinterface.begin();
+
+  changeMode(Mode::Clock);
+
+  // Start tasks
+  xTaskCreatePinnedToCore(runOtaTask, "OTA", 8192, NULL, 2, &otaTask, 1);
+  xTaskCreatePinnedToCore(runAppTask, "App", 16384, NULL, 1, &currentAppTask, 0);
 }
 
-void processCmdRemoteDebug() {
-  using namespace qlocktoo;
-  
-  vector<string> tokens = split(Debug.getLastCommand().c_str(), ' ');
-  if (! tokens.size()) return;
-  
-  uint8_t index = 0;
-  string const& cmd = tokens[index++];
-  
-  if (cmd == "swirl") {
-    changeMode(SWIRL);
-    debugI("* Mode set to SWIRL");
-  } else if (cmd == "mem") {
-    auto free = xPortGetFreeHeapSize();
-    debugI("Free memory: %u", free);
-  } else if (cmd == "img") {
-    if (tokens.size() != 2) {
-      debugE("Command \'img\' requires 1 parameter: [xmas, snow, wifi]");
-      return;
-    }
+constexpr float DIM_FACTOR = 0.05f;
 
-    if (tokens[1] == "xmas") {
-      changeMode(XMAS);
-      debugI("* Image set to XMAS");
-    } else if (tokens[1] == "snow") {
-      changeMode(SNOW);
-      debugI("* Image set to SNOW");
-    } else if (tokens[1] == "wifi") {
-      changeMode(WIFI_ANIMATION);
-      debugI("* Image set to WIFI");
-    } else {
-      return;
+void updateDimming() {
+  const OptionsConfig &options = ConfigService::OPTIONS;
+  struct tm now;
+  bool dim = false;
+  if (options.dimAtNight && getLocalTime(&now, 0)) {
+    uint8_t from = options.dimFromHour, to = options.dimToHour;
+    if (from < to) {
+      dim = now.tm_hour >= from && now.tm_hour < to;
+    } else if (from > to) {
+      dim = now.tm_hour >= from || now.tm_hour < to;
     }
   }
-  else if (cmd == "text") {
-    changeMode(TEXT);
-    debugI("* Mode set to TEXT");
-  } else if (cmd == "clock") {
-    changeMode(CLOCK);
-    debugI("* Mode set to CLOCK");
-  } else if (cmd == "web") {
-    webinterface.test("Kiekeboe");
-  } else if (cmd == "ls") {
-    debugI("Partitions:");
-    listPartitions();
-    debugI("Files:");
-    listFiles();
-  } else if (cmd == "version") {
-    debugI("%s", build_str);
-  }
+  Display::setDimFactor(dim ? DIM_FACTOR : 1.0f);
 }
 
-
-void setupLogging() {
-
-  Debug.begin("qlocktoo"); // Initialize the WiFi server
-	Debug.setResetCmdEnabled(true); // Enable the reset command
-  // Debug.showProfiler(true); // Profiler (Good to measure times, to optimize codes)
-	Debug.showColors(true); // Colors
-
-	String helpCmd = "clear - Clear display\n";
-  helpCmd.concat("red - Set red color");
-	helpCmd.concat("rgb <r,g,b> - Set RGB value");
-
-	Debug.setHelpProjectsCmds(helpCmd);
-	Debug.setCallBackProjectCmds(&processCmdRemoteDebug);
-	Debug.initDebugger(debugGetDebuggerEnabled, debugHandleDebugger, debugGetHelpDebugger, debugProcessCmdDebugger); // Set the callbacks
-
-	// debugInitDebugger(&Debug); // Init the debugger
-
-  // if (debugAddFunctionVoid("benchInt", &benchInt) >= 0) {
-  // debugSetLastFunctionDescription("To run a benchmark of integers");
-// }
-
-}
-
-void changeMode(qlocktoo::Mode mode) {
-  if (currentMode == mode) {
-    return;
-  }
-  currentMode = mode;
-
-  if (currentApp) {
-    delete currentApp;
-    currentApp = NULL;
-  }
-
+// Starts the countdown at 31 december 23:59 local time, whichever of the normal modes is running.
+void startNewYearCountdownIfDue() {
+  if (!ConfigService::OPTIONS.newYearCountdown) return;
   switch (currentMode) {
-    case CLOCK:
-      currentApp = new Clock(Debug);
-      break;
-    case NO_WIFI:
-    case WIFI_ANIMATION:
-      currentApp = new Animation();
-      break;
-    case XMAS:
-      currentApp = new Image(Image::Preset::XMAS_TREE);
-      break;
-    case SNOW:
-      currentApp = new Image(Image::Preset::SNOWMAN);
-      break;
-    case ERROR:
-      currentApp = new Image(Image::Preset::ERROR);
-      break;
-    case SWIRL:
-      currentApp = new Swirl();
+    case Mode::Clock:
+    case Mode::Swirl:
+    case Mode::MatrixRain:
+    case Mode::Fireworks:
+    case Mode::Plasma:
+    case Mode::Pong:
+    case Mode::Ledtest:
+    case Mode::Image:
       break;
     default:
       return;
   }
 
-  //debugI("Start new app: %s", currentApp->getApp());
-  debugI("Start new app");
-}
-
-void setup() {
-  Serial.begin(115200);
-  Serial.println("Booting QlockToo");
-  debugI("Booting QlockToo");
-  debugI("%s", build_str);
-
-  if (!SPIFFS.begin(true)) {
-    Serial.println("SPIFFS cannot be opened");
-    debugE("SPIFFS cannot be opened");
-  };
-  Serial.println("setup Wifi");
-  setupWifi();
-  Serial.println("setup OTA");
-  setupOTA();
-  Serial.println("setup Logging");
-  setupLogging();
-  Serial.println("setup LED Display");
-  setupDisplay();
-  Serial.println("setup NTP");
-  setupNTP();
-  Serial.println("setup Webinterface");
-  webinterface.begin();
-  
-  xChangeAppQueue = xQueueCreate(1, sizeof(Mode));
-  xClockConfigQueue = xQueueCreate(1, sizeof(ClockConfig));
-  Serial.println("Queues created");
-
-  xTaskCreatePinnedToCore(runImportantStuffTask, "OTA_and_Debug", 8192, NULL, 2, &currentAppTask, 0);
-
-  // Start in Clock mode
-  changeMode(qlocktoo::CLOCK);
-  xTaskCreatePinnedToCore(runAppTask, "App", 8192, NULL, 1, &currentAppTask, 1);
+  struct tm now;
+  if (!getLocalTime(&now, 0)) return;
+  if (now.tm_mon == 11 && now.tm_mday == 31 && now.tm_hour == 23 && now.tm_min == 59) {
+    Mode countdown = Mode::Countdown;
+    xQueueOverwrite(xChangeAppQueue, &countdown);
+  }
 }
 
 // Arduino loop. Most features are implemented as RTOS tasks and are therefore not handled inside this loop.
 void loop() {
-  // ArduinoOTA.handle();
-  // Debug.handle();
-  // delay(300);
   delay(300);
+  startNewYearCountdownIfDue();
+  updateDimming();
 
-  // Display::drawPixelRaw(1, RgbColor(red+=10, green+=2, blue+=10));
-  // Display::show();
-
-  Mode newMode;
-  // uint8_t newMode;
-  if (xQueueReceive(xChangeAppQueue, &newMode, pdMS_TO_TICKS(300)) == pdTRUE) {
-    debugI("We hebben een nieuwe mode!!!!");
-    Serial.printf("Queue data received: %u\r\n", newMode);
-    changeMode(newMode);
+  NetworkConfig networkConfig;
+  if (xQueueReceive(xWifiConfigChangedQueue, &networkConfig, 0) == pdTRUE) {
+    ESP_LOGI(LOG_TAG, "Wifi settings updated");
+    ESP_LOGI(LOG_TAG, "SSID: %s", (char*) networkConfig.ssid);
+    ESP_LOGD(LOG_TAG, "PWD: %s", (char*) networkConfig.password);
+    Wifi.updateConfig(networkConfig);
   }
 };
 
-void runImportantStuffTask(void * parameter) {
+// Listen for Over-The-Air updates
+void runOtaTask(void * parameter) {
   for (;;) {
     ArduinoOTA.handle();
-    Debug.handle();
     delay(300);
   }
 }
 
-
+// FreeRTOS task which keeps running the current app. The currentApp however, will be changed when requested.
 void runAppTask(void * parameter) {
   for (;;) {
+    Mode newMode;
+    if (xQueueReceive(xChangeAppQueue, &newMode, 0) == pdTRUE) {
+      ESP_LOGI(LOG_TAG, "Mode changed: %s -> %s", modeToString(currentMode), modeToString(newMode));
+      changeMode(newMode);
+    }
+    
     if (currentApp) {
       currentApp->handle();
     }
 
     // For safety reasons - make sure there's at least a chance for FreeRTOS to switch tasks.
-    delay(10);
+    delay(1);
   }
+}
+
+void changeMode(qlocktoo::Mode mode) {
+  if (currentMode == mode && mode != Mode::Image) {
+    return;
+  }
+  currentMode = mode;
+
+  if (currentApp) {
+    currentApp->stop();
+    delete currentApp;
+    currentApp = NULL;
+  }
+
+  switch (currentMode) {
+    case Mode::Clock:
+      currentApp = new Clock();
+      break;
+    case Mode::WifiConnecting:
+    case Mode::OTAinProgress:
+      currentApp = new Animation(Animation::Preset::Wifi);
+      break;
+    case Mode::Image: {
+      Image image(Image::Preset::Error);
+      ImageStore::load(ImageStore::selected(), image);
+      currentApp = new Imageviewer(image);
+      break;
+    }
+    case Mode::WifiSetupRequired:
+    case Mode::Error:
+      currentApp = new Imageviewer(Image(Image::Preset::Error));
+      break;
+    case Mode::Ledtest:
+      currentApp = new Ledtest();
+      break;
+    case Mode::Swirl:
+      currentApp = new Swirl();
+      break;
+    case Mode::Countdown:
+      currentApp = new Countdown();
+      break;
+    case Mode::MatrixRain:
+      currentApp = new MatrixRain();
+      break;
+    case Mode::Fireworks:
+      currentApp = new Fireworks();
+      break;
+    case Mode::Plasma:
+      currentApp = new Plasma();
+      break;
+    case Mode::Pong:
+      currentApp = new Pong();
+      break;
+    default:
+      return;
+  }
+
+  ESP_LOGI(LOG_TAG, "Start new app '%s'", currentApp->name().c_str());
 }
 
 void listPartitions(void)
@@ -347,15 +297,15 @@ void listPartitions(void)
   esp_partition_iterator_t _mypartiterator;
   const esp_partition_t *_mypart;
   ul = spi_flash_get_chip_size();
-  debugI("Flash chip size: %u", ul);
-  debugI("Partiton table:");
+  ESP_LOGI(LOG_TAG, "Flash chip size: %u", ul);
+  ESP_LOGI(LOG_TAG, "Partiton table:");
   _mypartiterator = esp_partition_find(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_ANY, NULL);
   if (_mypartiterator)
   {
     do
     {
       _mypart = esp_partition_get(_mypartiterator);
-      debugI("%x - %x - %x - %x - %s - %i", _mypart->type, _mypart->subtype, _mypart->address, _mypart->size, _mypart->label, _mypart->encrypted);
+      ESP_LOGI(LOG_TAG, "%x - %x - %x - %x - %s - %i", _mypart->type, _mypart->subtype, _mypart->address, _mypart->size, _mypart->label, _mypart->encrypted);
     } while ((_mypartiterator = esp_partition_next(_mypartiterator)));
   }
   esp_partition_iterator_release(_mypartiterator);
@@ -365,7 +315,7 @@ void listPartitions(void)
     do
     {
       _mypart = esp_partition_get(_mypartiterator);
-      debugI("%x - %x - %x - %x - %s - %i", _mypart->type, _mypart->subtype, _mypart->address, _mypart->size, _mypart->label, _mypart->encrypted);
+      ESP_LOGI(LOG_TAG, "%x - %x - %x - %x - %s - %i", _mypart->type, _mypart->subtype, _mypart->address, _mypart->size, _mypart->label, _mypart->encrypted);
     } while ((_mypartiterator = esp_partition_next(_mypartiterator)));
   }
   esp_partition_iterator_release(_mypartiterator);
@@ -376,9 +326,7 @@ void listFiles() {
   File file = root.openNextFile();
  
   while(file){
-    debugI("File: %s", file.name());
- 
+    ESP_LOGI(LOG_TAG, "File: %s", file.name());
     file = root.openNextFile();
   }
-  SPIFFS.end();
 }

@@ -1,32 +1,37 @@
 #include "animation.h"
 #include "image.h"
+#include "display.h"
+#include <string>
 
-namespace qlocktoo {
+using namespace qlocktoo;
+
+std::string Animation::name() {
+    return "Animation";
+}
+
+Animation::Animation(Preset preset) : App() {
+    switch(preset) {
+        case Preset::Wifi:
+            frames.push_back(Image::Preset::Wifi1);
+            frames.push_back(Image::Preset::Wifi2);
+            frames.push_back(Image::Preset::Wifi3);
+        break;
+    }
+}
+
 void Animation::setup() {
-    // Display::begin();
-    currentImage = Image::Preset::WIFI1;
+    // NOOP
 }
 
 void Animation::loop() {
-    switch (currentImage) {
-        case Image::Preset::WIFI1:
-            currentImage = Image::Preset::WIFI2;
-            break;
-        case Image::Preset::WIFI2:
-            currentImage = Image::Preset::WIFI3;
-            break;
-        case Image::Preset::WIFI3:
-            currentImage = Image::Preset::WIFI1;
-            break;
-        default:
-            currentImage = Image::Preset::ERROR;
-            break;
+    if (currentFrame < frames.size() - 1)
+    {
+        currentFrame++;
+    } else {
+        currentFrame = 0;
     }
-    currentFrame = std::shared_ptr<Image>(new Image(currentImage));
-    if (currentFrame.get()) {
-        currentFrame.get()->show();
-    }
-
+    Image image(frames.at(currentFrame));
+    Display::drawImage(image);
+    Display::show();
     delay(300);
 }
-}  // namespace qlocktoo
