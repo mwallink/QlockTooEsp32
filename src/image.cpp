@@ -1,22 +1,27 @@
 #include "image.h"
-#include <SPIFFS.h>
 #include <algorithm>
 #include <array>
 #include <string>
 #include "display.h"
 
 namespace qlocktoo {
-Image::Image() : App(Mode::IMAGE) {
-    pixels.fill(RgbwColor(0, 0, 0, 0));
+
+// TODO: dit moet in de algehele config staan
+const float BRIGHTNESS = 0.75f;
+const float WIFI_BRIGHTNESS = 0.1f;
+
+Image::Image() {
+    fill(HsbColor(0.0f, 1.0f, 0.0f));
 }
 
-Image::Image(Preset preset) : App(Mode::IMAGE) {
-    RgbwColor color(0, 0, 0, 0);
-    pixels.fill(color);
+Image::Image(Preset preset) {
+    HsbColor color(0.0f, 1.0f, 0.0f);
+    fill(color);
+    color.B = BRIGHTNESS;
 
     switch (preset) {
-        case ERROR:
-            color.R = 200;
+        case Preset::Error:
+            color.H = 0.0f;
 
             for (uint8_t y = 0; y < HEIGHT; y++) {
                 for (uint8_t x = 0; x < WIDTH; x++) {
@@ -30,8 +35,9 @@ Image::Image(Preset preset) : App(Mode::IMAGE) {
                 }
             }
             break;
-        case WIFI1:
-            color.B = 200;
+        case Preset::Wifi1:
+            color.H = 0.47f;
+            color.B = WIFI_BRIGHTNESS;
 
             for (uint8_t y = 0; y < HEIGHT; y++) {
                 for (uint8_t x = 0; x < WIDTH; x++) {
@@ -45,8 +51,9 @@ Image::Image(Preset preset) : App(Mode::IMAGE) {
                 }
             }
             break;
-        case WIFI2:
-            color.B = 200;
+        case Preset::Wifi2:
+            color.H = 0.47f;
+            color.B = WIFI_BRIGHTNESS;
 
             for (uint8_t y = 0; y < HEIGHT; y++) {
                 for (uint8_t x = 0; x < WIDTH; x++) {
@@ -60,8 +67,9 @@ Image::Image(Preset preset) : App(Mode::IMAGE) {
                 }
             }
             break;
-        case WIFI3:
-            color.B = 200;
+        case Preset::Wifi3:
+            color.H = 0.47f;
+            color.B = WIFI_BRIGHTNESS;
 
             for (uint8_t y = 0; y < HEIGHT; y++) {
                 for (uint8_t x = 0; x < WIDTH; x++) {
@@ -76,119 +84,36 @@ Image::Image(Preset preset) : App(Mode::IMAGE) {
             }
             break;
 
-        case XMAS_TREE:
-            color.G = 200;
-
-            for (uint8_t y = 0; y < HEIGHT; y++) {
-                for (uint8_t x = 0; x < WIDTH; x++) {
-                    uint8_t index = y * WIDTH + x;
-                    for (const auto& pixel : IMG_XMAS_TREE_GREEN) {
-                        if (index == pixel) {
-                            pixels[index] = color;
-                            break;
-                        }
-                    }
-                }
-            }
-            pixels[5] = RgbwColor(200, 200, 0, 0);
-            pixels[104] = RgbwColor(200, 0, 0, 0);
-            break;
-
-        case SNOWMAN:
-            color.W = 200;
-            for (uint8_t y = 0; y < HEIGHT; y++) {
-                for (uint8_t x = 0; x < WIDTH; x++) {
-                    uint8_t index = y * WIDTH + x;
-                    for (const auto& pixel : IMG_SNOWMAN_WHITE) {
-                        if (index == pixel) {
-                            pixels[index] = color;
-                            break;
-                        }
-                    }
-                }
-            }
-            color.W = 0;
-            color.R = 200;
-            for (uint8_t y = 0; y < HEIGHT; y++) {
-                for (uint8_t x = 0; x < WIDTH; x++) {
-                    uint8_t index = y * WIDTH + x;
-                    for (const auto& pixel : IMG_SNOWMAN_RED) {
-                        if (index == pixel) {
-                            pixels[index] = color;
-                            break;
-                        }
-                    }
-                }
-            }
-            color.R = 0;
-            color.B = 200;
-            for (uint8_t y = 0; y < HEIGHT; y++) {
-                for (uint8_t x = 0; x < WIDTH; x++) {
-                    uint8_t index = y * WIDTH + x;
-                    for (const auto& pixel : IMG_SNOWMAN_BLUE) {
-                        if (index == pixel) {
-                            pixels[index] = color;
-                            break;
-                        }
-                    }
-                }
-            }
-            break;
-
         default:
             break;
     }
 }
 
-void Image::readFile(std::string filename) {
-    if (!SPIFFS.begin() || !SPIFFS.exists(filename.c_str())) {
-        return;
+HsbColor Image::getColor(Coordinate coordinate) {
+    if (coordinate.x < 1 || coordinate.x > WIDTH || coordinate.y < 1 || coordinate.y > HEIGHT) {
+        return HsbColor(0.0f, 0.0f, 0.0f);
     }
-
-    File file = SPIFFS.open(filename.c_str());
-
-    uint8_t x = 0, y = 0, red = 0, green = 0, blue = 0, white = 0;
-    while (file >> x >> y >> red >> green >> blue >> white) {
-        pixels[y * WIDTH + x] = RgbwColor(red, green, blue, white);
-    }
-
-    // while (file.available()) {
-    //     int l = file.readBytesUntil('\n', buffer, sizeof(buffer));
-    //     buffer << file;
-    //     buffer[l] = 0;
-    //     if (strcmp)
-    // }
-    SPIFFS.end();
+    return pixels[pixelIndex(coordinate)];
 }
 
-NeoGrbwFeature::ColorObject Image::getColor(uint8_t x, uint8_t y) {
-    if (x < 0 || x > WIDTH || y < 0 || y > HEIGHT) {
-        return RgbwColor(0, 0, 0, 0);
-    }
-    return pixels[y * WIDTH + x];
+void Image::setColor(Coordinate coordinate, HsbColor color) {
+    pixels[pixelIndex(coordinate)] = color;
 }
 
-void Image::show() {
-    for (uint8_t y = 0; y < HEIGHT; y++) {
-        for (uint8_t x = 0; x < WIDTH; x++) {
-            auto color = getColor(x, y);
-            Display::drawPixel(x, y, color);
-        }
-    }
-    Display::show();
+size_t Image::pixelIndex(Coordinate coordinate) {
+    return (HEIGHT - coordinate.y) * WIDTH + (coordinate.x - 1);
 }
 
-void Image::setup() {
-    show();
-    // debugI("Image-setup");
+HsbColor Image::getPixel(size_t index) const {
+    return pixels[index];
 }
 
-void Image::loop() {
-    // Since there's really nothing to do, we'll suspend ourself.
-    // vTaskSuspend(NULL);
-    delay(300);
-    // debugI("Image-loop");
-    // show();
-    // Display::begin();
+void Image::setPixel(size_t index, HsbColor color) {
+    pixels[index] = color;
 }
+
+void Image::fill(HsbColor color) {
+    pixels.fill(color);
+}
+
 }  // namespace qlocktoo

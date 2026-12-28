@@ -1,21 +1,22 @@
 #pragma once
 
-#include "control.h"
+#include "mode.h"
+#include <string>
 
 namespace qlocktoo {
 class App {
    private:
     bool initialized;
-    Mode app;
 
    protected:
-    App(Mode app) : initialized(false), app(app) {};
+    App() : initialized(false) {};
     virtual void setup() = 0;
     virtual void loop() = 0;
 
    public:
     virtual ~App() {};
-    Mode getApp() const { return app; };
-    void handle();
+    virtual void stop() {};
+    virtual void handle();
+    virtual std::string name() = 0;
 };
-}  // namespace qlocktoo
+}
