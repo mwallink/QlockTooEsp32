@@ -85,6 +85,12 @@ namespace qlocktoo {
             max(c.B, c.W) / 4 * dimFactor
         ));
 #else
+#ifdef BOARD_QLOCKTOO
+        if (c.W == 0 && c.R == c.G && c.G == c.B) {
+            realDisplay.SetPixelColor(index, RgbwColor(0, 0, 0, c.R * dimFactor));
+            return;
+        }
+#endif
         realDisplay.SetPixelColor(index, RgbwColor(c.R * dimFactor, c.G * dimFactor, c.B * dimFactor, c.W * dimFactor));
 #endif
     }

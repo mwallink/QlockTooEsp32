@@ -1,4 +1,4 @@
-const COLOR_KEYS = ["colorItIs", "colorWords", "colorHour"];
+const COLOR_KEYS = ["colorItIs", "colorWords", "colorHour", "colorMinutes"];
 
 const api = (path, method = "GET", body) =>
   fetch(`/api/${path}`, {
@@ -25,7 +25,12 @@ function createPickers() {
     details.querySelector("summary").append(swatch);
     const picker = new iro.ColorPicker(holder, { width: 240, wheelLightness: false });
     picker.on("color:change", (color) => (swatch.style.background = color.hexString));
-    picker.on("input:change", saveColors);
+    picker.on("input:change", () => {
+      if (details.dataset.color === "all") {
+        for (const key of COLOR_KEYS) pickers[key].color.hsv = picker.color.hsv;
+      }
+      saveColors();
+    });
     pickers[details.dataset.color] = picker;
   }
 }
@@ -141,6 +146,7 @@ const saveColors = () => saveClock(colorPayload());
 
 async function loadClock() {
   const config = await api("clock");
+  document.querySelector('[data-color="colorMinutes"]').hidden = !config.colorMinutesSupported;
   for (const key of COLOR_KEYS) {
     pickers[key].color.hsv = { h: config[key].h * 360, s: config[key].s * 100, v: config[key].v * 100 };
   }

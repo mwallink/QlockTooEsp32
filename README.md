@@ -20,9 +20,21 @@ const char *ssid = "your-network";
 const char *password = "your-password";
 ```
 
-If the header is absent, the firmware tries the credentials already saved on
-the ESP32. A device without saved credentials needs the header for its first
-Wi-Fi setup.
+The header takes precedence over credentials configured through the web portal.
+Without it, the firmware tries credentials stored by QlockToo or by the ESP32;
+if it cannot connect, the setup access point becomes available.
+
+## Building for this clock
+
+The `live-qlocktoo` and `usb-qlocktoo` environments target the 114-pixel
+SK6812 layout on GPIO 25. Build the portal with `npm ci` and
+`npm run build:prod` in `qlocktoo-portal` before building the filesystem image.
+
+**Do not OTA-upload this merged firmware to the existing installation without
+checking the partition layout.** The upstream `partition_table.csv` changes
+the application and filesystem partitions; the partition table itself is not
+updated by an application-only OTA upload. Migrating may require USB flashing
+and backing up existing data.
 
 FAQ:
 - error during compiling. Error in timelib include:  ...::tm not found

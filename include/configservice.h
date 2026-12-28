@@ -89,6 +89,7 @@ class ConfigService {
     public:
         // Holds the configuration of QlockToo. Configuration is loaded upon class initialisation.
         static Config CONFIG;
+        static HsbColor MINUTE_COLOR;
         static EffectsConfig EFFECTS;
         static AmbientConfig AMBIENT;
         static OptionsConfig OPTIONS;

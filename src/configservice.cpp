@@ -10,9 +10,11 @@ static constexpr const char* NVS_KEY = "config";
 static constexpr const char* NVS_KEY_EFFECTS = "effects";
 static constexpr const char* NVS_KEY_AMBIENT = "ambient";
 static constexpr const char* NVS_KEY_OPTIONS = "options";
+static constexpr const char* NVS_KEY_MINUTES = "minuteColor";
 static constexpr size_t EFFECTS_JSON_SIZE = 3072;
     
 Config ConfigService::CONFIG;
+HsbColor ConfigService::MINUTE_COLOR(0.0f, 0.0f, 40.0f / 255.0f);
 EffectsConfig ConfigService::EFFECTS;
 AmbientConfig ConfigService::AMBIENT;
 OptionsConfig ConfigService::OPTIONS;
@@ -24,6 +26,9 @@ void ConfigService::saveInternally() {
     Preferences preferences;
     preferences.begin(NVS_NAMESPACE, false);
     preferences.putBytes(NVS_KEY, &CONFIG, sizeof(Config));
+    if (preferences.putBytes(NVS_KEY_MINUTES, &MINUTE_COLOR, sizeof(MINUTE_COLOR)) != sizeof(MINUTE_COLOR)) {
+        ESP_LOGE(LOG_TAG, "Failed to save minute color");
+    }
     DynamicJsonDocument effects(EFFECTS_JSON_SIZE);
     effectsToJson(effects.to<JsonObject>());
     String effectsJson;
@@ -226,6 +231,17 @@ static void loadEffectsFromNvs() {
 }
 
 void ConfigService::init() {
+    Preferences preferences;
+    preferences.begin(NVS_NAMESPACE, true);
+    size_t minuteColorSize = preferences.getBytesLength(NVS_KEY_MINUTES);
+    if (minuteColorSize == sizeof(MINUTE_COLOR)) {
+        if (preferences.getBytes(NVS_KEY_MINUTES, &MINUTE_COLOR, sizeof(MINUTE_COLOR)) != sizeof(MINUTE_COLOR)) {
+            ESP_LOGE(LOG_TAG, "Failed to load minute color");
+        }
+    } else if (minuteColorSize != 0) {
+        ESP_LOGE(LOG_TAG, "Invalid stored minute color size");
+    }
+    preferences.end();
     loadEffectsFromNvs();
     loadAmbientFromNvs();
     loadOptionsFromNvs();
@@ -234,6 +250,11 @@ void ConfigService::init() {
     } else {
         ESP_LOGI(LOG_TAG, "No valid config found...Initializing defaults");
         CONFIG = Config();
+#ifdef BOARD_QLOCKTOO
+        CONFIG.clockConfig.colorItIs = HsbColor(0.0f, 0.0f, 40.0f / 255.0f);
+        CONFIG.clockConfig.colorWords = CONFIG.clockConfig.colorItIs;
+        CONFIG.clockConfig.colorHour = CONFIG.clockConfig.colorItIs;
+#endif
         strcpy(CONFIG.networkConfig.hostname, "qlocktoo"); // TODO: add unique suffix based on MAC
         strcpy(CONFIG.networkConfig.ssid, "");
         strcpy(CONFIG.networkConfig.password, "");

@@ -3,6 +3,11 @@
 #include "configservice.h"
 #include "mode.h"
 
+#if __has_include("wifipassword.h")
+#include "wifipassword.h"
+#define QLOCKTOO_HAS_WIFI_CREDENTIALS
+#endif
+
 using namespace qlocktoo;
 
 void setupNTP();
@@ -27,14 +32,21 @@ void WifiManager::connectToWifi() {
     ESP_LOGI(LOG_TAG, "Connecting to previously stored Wifi-network: %s", (char*) config->ssid);
     reconnectCount = 0;
     apActive = false;
+#ifdef QLOCKTOO_HAS_WIFI_CREDENTIALS
+    WiFi.mode(WIFI_MODE_STA);
+    WiFi.enableSTA(true);
+    WiFi.begin(ssid, password);
+#else
     if (strlen((char*) config->ssid) == 0 || strlen((char*) config->password) == 0) {
-        ESP_LOGI(LOG_TAG, "No Wifi credentials stored");
-        startAP();
+        ESP_LOGI(LOG_TAG, "Trying Wi-Fi credentials saved by the ESP32");
+        WiFi.mode(WIFI_MODE_STA);
+        if (WiFi.begin() == WL_CONNECT_FAILED) startAP();
         return;
     }
     WiFi.mode(WIFI_MODE_STA);
     WiFi.enableSTA(true);
     WiFi.begin((char*) config->ssid, (char*) config->password);
+#endif
 }
 
 void WifiManager::startAP() {

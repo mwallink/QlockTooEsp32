@@ -66,6 +66,11 @@ void Webinterface::begin() {
         colorMinutes[KEY_HUE] = ConfigService::MINUTE_COLOR.H;
         colorMinutes[KEY_SATURATION] = ConfigService::MINUTE_COLOR.S;
         colorMinutes[KEY_VALUE] = ConfigService::MINUTE_COLOR.B;
+#ifdef BOARD_QLOCKTOO
+        jsonDoc["colorMinutesSupported"] = true;
+#else
+        jsonDoc["colorMinutesSupported"] = false;
+#endif
         ConfigService::effectsToJson(jsonDoc.createNestedObject("effects"));
         ConfigService::ambientToJson(jsonDoc.createNestedObject("ambient"));
         ConfigService::optionsToJson(jsonDoc.createNestedObject("options"));
