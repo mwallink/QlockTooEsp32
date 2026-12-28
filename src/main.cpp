@@ -34,7 +34,11 @@
 #include "animation.h"
 
 #include <SPIFFS.h>
+
+#if __has_include("wifipassword.h")
 #include "wifipassword.h"
+#define QLOCKTOO_HAS_WIFI_CREDENTIALS
+#endif
 
 
 #define NTP_TIMEOUT 1500
@@ -71,10 +75,16 @@ void setupWifi() {
   debugI("Connecting to Wifi...");
   Serial.println("Connecting to Wifi...");
   WiFi.mode(WIFI_STA);
+#ifdef QLOCKTOO_HAS_WIFI_CREDENTIALS
   WiFi.begin(ssid, password);
+#else
+  Serial.println("Using Wi-Fi credentials saved on the ESP32");
+  WiFi.begin();
+#endif
 
   while (WiFi.waitForConnectResult() != WL_CONNECTED) {
     debugE("Connection Failed! Rebooting...");
+    Serial.println("Wi-Fi connection failed; rebooting");
     delay(5000);
     ESP.restart();
   }
