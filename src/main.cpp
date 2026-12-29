@@ -25,6 +25,7 @@
 #include "apps/plasma.h"
 #include "apps/pong.h"
 #include "apps/snakegame.h"
+#include "apps/marquee.h"
 #include "apps/clock.h"
 #include "apps/countdown.h"
 #include "configservice.h"
@@ -179,6 +180,7 @@ void startNewYearCountdownIfDue() {
     case Mode::Plasma:
     case Mode::Pong:
     case Mode::Snake:
+    case Mode::Marquee:
     case Mode::Ledtest:
     case Mode::Image:
       break;
@@ -236,7 +238,7 @@ void runAppTask(void * parameter) {
 }
 
 void changeMode(qlocktoo::Mode mode) {
-  if (currentMode == mode && mode != Mode::Image) {
+  if (currentMode == mode && mode != Mode::Image && mode != Mode::Marquee) {
     return;
   }
   currentMode = mode;
@@ -288,6 +290,9 @@ void changeMode(qlocktoo::Mode mode) {
       break;
     case Mode::Snake:
       currentApp = new SnakeGame();
+      break;
+    case Mode::Marquee:
+      currentApp = new Marquee();
       break;
     default:
       return;

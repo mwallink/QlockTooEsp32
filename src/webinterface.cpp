@@ -11,6 +11,8 @@
 #include "ArduinoJson.h"
 #include "AsyncJson.h"
 #include "apps/clock.h"
+#include "apps/marquee.h"
+#include "apps/marqueefont.h"
 #include "transitions/effects.h"
 #include "configservice.h"
 #include "imagestore.h"
@@ -233,6 +235,29 @@ void Webinterface::begin() {
             return;
         }
         Clock::simulateTransition(effect);
+        request->send(200, "application/json", "{ \"status\": \"success\" }");
+    });
+
+    server.on("/api/marquee", HTTP_POST, [](AsyncWebServerRequest *request) {}, nullptr, [&](AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total) {
+        const char *body = collectBody(request, data, len, index, total);
+        if (!body) return;
+        StaticJsonDocument<256> jsonDoc;
+        if (DeserializationError::Ok != deserializeJson(jsonDoc, body)) {
+            request->send(400, "application/json", "{ \"status\": \"invalid json\" }");
+            return;
+        }
+        std::string text;
+        if (!marqueefont::normalize(jsonDoc["text"] | "", text)) {
+            request->send(400, "application/json", "{ \"status\": \"invalid text\" }");
+            return;
+        }
+        JsonObjectConst color = jsonDoc["color"];
+        HsbColor hsb(color[KEY_HUE] | 0.0f, color[KEY_SATURATION] | 1.0f, color[KEY_VALUE] | 0.5f);
+        String speed = jsonDoc["speed"] | "slow";
+        Marquee::configure(text, hsb, speed.equals("fast") ? Marquee::FAST_STEP_MS : Marquee::SLOW_STEP_MS);
+        ESP_LOGI(LOG_TAG, "Marquee: %s", text.c_str());
+        Mode newMode = Mode::Marquee;
+        xQueueOverwrite(xChangeAppQueue, &newMode);
         request->send(200, "application/json", "{ \"status\": \"success\" }");
     });
 

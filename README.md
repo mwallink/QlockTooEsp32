@@ -41,6 +41,21 @@ the application and filesystem partitions; the partition table itself is not
 updated by an application-only OTA upload. Migrating may require USB flashing
 and backing up existing data.
 
+## Marquee
+
+The portal's Fun section has a Marquee form: enter up to 30 characters
+(`a-z`, `0-9`, `;:)(-_=+` and space), pick a color and a speed (0.5 s or 0.2 s
+per column) and press Start. The text scrolls once from right to left in a
+5×7 font (lowercase is shown as uppercase), after which the clock returns.
+The same can be started with `POST /api/marquee`:
+
+```json
+{ "text": "HALLO :)", "color": { "h": 0.0, "s": 1.0, "v": 0.5 }, "speed": "slow" }
+```
+
+`speed` is `slow` (0.5 s per column) or `fast` (0.2 s per column); invalid
+text is rejected with HTTP 400.
+
 ## Build and upload
 
 The clock has two separately uploaded parts:
