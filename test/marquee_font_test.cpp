@@ -15,8 +15,8 @@ static void check(bool condition, const char *message) {
 }
 
 int main() {
-    const std::string allowed = "abcdefghijklmnopqrstuvwxyz0123456789;:)(-_=+";
-    std::set<char> characters;
+    const std::string allowed = "abcdefghijklmnopqrstuvwxyz0123456789;:)(-_=+!?<>@#$&{}";
+    std::set<uint32_t> characters;
     for (const Glyph &glyph : GLYPHS) {
         check(characters.insert(glyph.character).second, "duplicate glyph");
         bool used = false;
@@ -27,14 +27,21 @@ int main() {
         check(used, "empty glyph");
     }
     for (char c : allowed) check(findGlyph(c) != nullptr, "allowed character without glyph");
-    check(characters.size() == allowed.size(), "glyphs for characters that are not allowed");
+    check(findGlyph(0x20AC) != nullptr, "euro sign without glyph");
+    check(characters.size() == allowed.size() + 1, "glyphs for characters that are not allowed");
 
     std::string out;
     check(normalize("Hallo :)", out) && out == "HALLO :)", "lowercase is shown as uppercase");
+    const std::string euro = "\xE2\x82\xAC";
+    check(normalize(euro, out) && out == euro, "euro sign is accepted");
+    check(renderColumns(euro).size() > 0, "euro sign renders");
     check(normalize(std::string(MAX_LENGTH, 'a'), out), "maximum length is accepted");
     check(!normalize(std::string(MAX_LENGTH + 1, 'a'), out), "too long text is rejected");
+    check(normalize(std::string(MAX_LENGTH - 1, 'a') + euro, out), "maximum counts characters, not UTF-8 bytes");
+    check(!normalize(std::string(MAX_LENGTH, 'a') + euro, out), "UTF-8 character beyond maximum is rejected");
     check(!normalize("", out) && !normalize("   ", out), "empty text is rejected");
-    for (char c : std::string("!?.,'\"*/\\<>&#@%")) check(!normalize(std::string("a") + c, out), "disallowed character is rejected");
+    for (char c : std::string(".,'\"*/\\%")) check(!normalize(std::string("a") + c, out), "disallowed character is rejected");
+    check(!normalize(std::string("a") + "\xC2\xA3", out), "unsupported UTF-8 character is rejected");
 
     check(renderColumns("A") == renderColumns("a"), "case does not change rendering");
     check(renderColumns("I").size() == 3, "narrow glyphs are trimmed");

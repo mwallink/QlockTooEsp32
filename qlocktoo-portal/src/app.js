@@ -179,7 +179,7 @@ async function loadNetwork() {
 const marqueeForm = document.getElementById("marquee");
 const marqueeText = marqueeForm.elements.text;
 const marqueeSubmit = marqueeForm.querySelector("button");
-const MARQUEE_DISALLOWED = /[^a-z0-9;:)(\-_=+ ]/gi;
+const MARQUEE_DISALLOWED = /[^a-z0-9;:)(\-_=+!?<>@#$€&{} ]/gi;
 let marqueePicker = null;
 
 marqueeText.addEventListener("input", () => {

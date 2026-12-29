@@ -52,5 +52,6 @@
         "optional": "cpp",
         "string_view": "cpp",
         "cerrno": "cpp"
-    }
+    },
+    "C_Cpp.errorSquiggles": "disabled"
 }

@@ -130,11 +130,14 @@
     </div>
     <h1>Marquee</h1>
     <form id="marquee">
-      <label>Tekst <input name="text" maxlength="30" placeholder="Hallo :)" autocomplete="off" required></label>
+      <label>Tekst, toegestaan: A-Z, 0-9, spatie en ; : ) ( - _ = + ! ? &lt; &gt; @ # $ € &amp; { } <input name="text" maxlength="30" placeholder="Hallo :)" autocomplete="off" required></label>
       <div id="marquee-picker" class="picker"></div>
+      <h2>Snelheid - Seconden per kolom</h2>
       <div class="speeds">
-        <label><input type="radio" name="speed" value="slow" checked> 0,5 s/kolom</label>
-        <label><input type="radio" name="speed" value="fast"> 0,2 s/kolom</label>
+        <label><input type="radio" name="speed" value="slow" checked> 0,5</label>
+        <label><input type="radio" name="speed" value="medium"> 0,2</label>
+        <label><input type="radio" name="speed" value="fast"> 0,1</label>
+        <label><input type="radio" name="speed" value="veryfast"> 0,05</label>
       </div>
       <button type="submit" disabled>Start</button>
     </form>

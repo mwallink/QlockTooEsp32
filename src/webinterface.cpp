@@ -254,7 +254,21 @@ void Webinterface::begin() {
         JsonObjectConst color = jsonDoc["color"];
         HsbColor hsb(color[KEY_HUE] | 0.0f, color[KEY_SATURATION] | 1.0f, color[KEY_VALUE] | 0.5f);
         String speed = jsonDoc["speed"] | "slow";
-        Marquee::configure(text, hsb, speed.equals("fast") ? Marquee::FAST_STEP_MS : Marquee::SLOW_STEP_MS);
+
+        if (speed == "medium") {
+            Marquee::configure(text, hsb, Marquee::MEDIUM_STEP_MS);
+        }
+        else if (speed == "fast") {
+            Marquee::configure(text, hsb, Marquee::FAST_STEP_MS);
+        }
+        else if (speed == "veryfast") {
+            Marquee::configure(text, hsb, Marquee::VERYFAST_STEP_MS);
+        }
+        else {
+            // Default: slow
+            Marquee::configure(text, hsb, Marquee::SLOW_STEP_MS);
+        }
+
         ESP_LOGI(LOG_TAG, "Marquee: %s", text.c_str());
         Mode newMode = Mode::Marquee;
         xQueueOverwrite(xChangeAppQueue, &newMode);

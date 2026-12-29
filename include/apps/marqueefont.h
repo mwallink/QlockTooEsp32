@@ -13,7 +13,7 @@ constexpr size_t MAX_LENGTH = 30;
 constexpr uint8_t SPACE_WIDTH = 3;
 
 struct Glyph {
-    char character;
+    uint32_t character;
     // Top row first; per row the highest of the GLYPH_WIDTH bits is the leftmost column.
     uint8_t rows[GLYPH_HEIGHT];
 };
@@ -63,33 +63,66 @@ constexpr Glyph GLYPHS[] = {
     {'_', {0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b11111}},
     {'=', {0b00000, 0b00000, 0b11111, 0b00000, 0b11111, 0b00000, 0b00000}},
     {'+', {0b00000, 0b00100, 0b00100, 0b11111, 0b00100, 0b00100, 0b00000}},
+    {'!', {0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00000, 0b00100}},
+    {'?', {0b01110, 0b10001, 0b00001, 0b00010, 0b00100, 0b00000, 0b00100}},
+    {'<', {0b00010, 0b00100, 0b01000, 0b10000, 0b01000, 0b00100, 0b00010}},
+    {'>', {0b01000, 0b00100, 0b00010, 0b00001, 0b00010, 0b00100, 0b01000}},
+    {'@', {0b01110, 0b10001, 0b10111, 0b10101, 0b10111, 0b10000, 0b01110}},
+    {'#', {0b01010, 0b01010, 0b11111, 0b01010, 0b11111, 0b01010, 0b01010}},
+    {'$', {0b00100, 0b01111, 0b10100, 0b01110, 0b00101, 0b11110, 0b00100}},
+    {'&', {0b01100, 0b10010, 0b10100, 0b01000, 0b10101, 0b10010, 0b01101}},
+    {'{', {0b00010, 0b00100, 0b00100, 0b01000, 0b00100, 0b00100, 0b00010}},
+    {'}', {0b01000, 0b00100, 0b00100, 0b00010, 0b00100, 0b00100, 0b01000}},
+    {0x20AC, {0b01110, 0b10000, 0b11110, 0b10000, 0b11110, 0b00100, 0b00000}},
 };
 
 inline char toUpper(char c) {
     return c >= 'a' && c <= 'z' ? c - 'a' + 'A' : c;
 }
 
-inline const Glyph *findGlyph(char c) {
-    c = toUpper(c);
+inline const Glyph *findGlyph(uint32_t c) {
+    if (c <= 0x7F) c = toUpper(static_cast<char>(c));
     for (const Glyph &glyph : GLYPHS) {
         if (glyph.character == c) return &glyph;
     }
     return nullptr;
 }
 
-inline bool isAllowed(char c) {
+inline bool decodeCharacter(const std::string &text, size_t &index, uint32_t &character) {
+    const uint8_t first = static_cast<uint8_t>(text[index]);
+    if (first < 0x80) {
+        character = first;
+        index++;
+        return true;
+    }
+    if (first == 0xE2 && index + 2 < text.size() &&
+        static_cast<uint8_t>(text[index + 1]) == 0x82 &&
+        static_cast<uint8_t>(text[index + 2]) == 0xAC) {
+        character = 0x20AC;
+        index += 3;
+        return true;
+    }
+    return false;
+}
+
+inline bool isAllowed(uint32_t c) {
     return c == ' ' || findGlyph(c) != nullptr;
 }
 
-// Accepts 1..MAX_LENGTH allowed characters with at least one visible one; out receives the uppercase text.
+// Accepts 1..MAX_LENGTH allowed characters with at least one visible one; out receives uppercase ASCII.
 inline bool normalize(const std::string &text, std::string &out) {
-    if (text.empty() || text.size() > MAX_LENGTH) return false;
+    if (text.empty()) return false;
     bool visible = false;
+    size_t characterCount = 0;
+    size_t index = 0;
     out.clear();
-    for (char c : text) {
-        if (!isAllowed(c)) return false;
+    while (index < text.size()) {
+        size_t start = index;
+        uint32_t c;
+        if (!decodeCharacter(text, index, c) || !isAllowed(c) || ++characterCount > MAX_LENGTH) return false;
         visible |= c != ' ';
-        out += toUpper(c);
+        if (c == 0x20AC) out.append(text, start, index - start);
+        else out += toUpper(static_cast<char>(c));
     }
     return visible;
 }
@@ -98,9 +131,13 @@ inline bool normalize(const std::string &text, std::string &out) {
 // Glyphs are trimmed to their used columns, so narrow characters take less space.
 inline std::vector<uint8_t> renderColumns(const std::string &text) {
     std::vector<uint8_t> columns;
-    for (size_t i = 0; i < text.size(); i++) {
-        if (i > 0) columns.push_back(0);
-        const Glyph *glyph = findGlyph(text[i]);
+    size_t index = 0;
+    size_t characterCount = 0;
+    while (index < text.size()) {
+        uint32_t character;
+        if (!decodeCharacter(text, index, character)) break;
+        if (characterCount++ > 0) columns.push_back(0);
+        const Glyph *glyph = findGlyph(character);
         if (!glyph) {
             columns.insert(columns.end(), SPACE_WIDTH, 0);
             continue;

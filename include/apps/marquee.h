@@ -10,7 +10,9 @@ namespace qlocktoo {
 class Marquee : public App {
    public:
     static constexpr uint16_t SLOW_STEP_MS = 500;
-    static constexpr uint16_t FAST_STEP_MS = 200;
+    static constexpr uint16_t MEDIUM_STEP_MS = 200;
+    static constexpr uint16_t FAST_STEP_MS = 100;
+    static constexpr uint16_t VERYFAST_STEP_MS = 50;
 
     // Called from the web server; the next Marquee app started picks it up.
     static void configure(const std::string &text, HsbColor color, uint16_t stepMs);
