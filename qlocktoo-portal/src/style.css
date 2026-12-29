@@ -124,6 +124,10 @@ form button {
   cursor: pointer;
 }
 form button:disabled { opacity: .4; cursor: default; }
+#marquee input[name=text] { text-transform: uppercase; }
+#marquee .speeds { display: flex; gap: 24px; margin-bottom: 16px; }
+#marquee .speeds label { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text); font-size: 16px; }
+#marquee .speeds input { display: inline-block; width: 18px; margin: 0; padding: 0; }
 
 footer { padding: 24px 16px; text-align: center; font-size: 12px; color: var(--muted); }
 

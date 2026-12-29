@@ -176,6 +176,34 @@ async function loadNetwork() {
   submitButton.disabled = true;
 }
 
+const marqueeForm = document.getElementById("marquee");
+const marqueeText = marqueeForm.elements.text;
+const marqueeSubmit = marqueeForm.querySelector("button");
+const MARQUEE_DISALLOWED = /[^a-z0-9;:)(\-_=+ ]/gi;
+let marqueePicker = null;
+
+marqueeText.addEventListener("input", () => {
+  const filtered = marqueeText.value.replace(MARQUEE_DISALLOWED, "");
+  if (filtered !== marqueeText.value) {
+    const caret = marqueeText.selectionStart - (marqueeText.value.length - filtered.length);
+    marqueeText.value = filtered;
+    marqueeText.setSelectionRange(caret, caret);
+  }
+  marqueeSubmit.disabled = !filtered.trim();
+});
+
+marqueeForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const { h, s, v } = marqueePicker.color.hsv;
+  const result = await api("marquee", "POST", {
+    text: marqueeText.value.toUpperCase(),
+    color: { h: h / 360, s: s / 100, v: v / 100 },
+    speed: marqueeForm.elements.speed.value,
+  }).catch(console.error);
+  if (result?.status !== "success") return alert("Marquee starten mislukt");
+  for (const button of document.querySelectorAll("#fun .choices button")) button.classList.remove("active");
+});
+
 const screens = {
   clock: () => {
     if (!pickers.colorItIs) createPickers();
@@ -183,7 +211,9 @@ const screens = {
     loadClock().catch(console.error);
   },
   images: () => showGallery().catch(console.error),
-  fun: () => {},
+  fun: () => {
+    if (!marqueePicker) marqueePicker = new iro.ColorPicker("#marquee-picker", { width: 220, wheelLightness: false, color: "#ff0000" });
+  },
   settings: () => loadNetwork().catch(console.error),
 };
 
