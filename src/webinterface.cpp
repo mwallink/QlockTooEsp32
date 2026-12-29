@@ -256,6 +256,8 @@ void Webinterface::begin() {
             newMode = Mode::Plasma;
         } else if (mode.equals("pong")) {
             newMode = Mode::Pong;
+        } else if (mode.equals("snake")) {
+            newMode = Mode::Snake;
         } else if (mode.equals("ledtest")) {
             newMode = Mode::Ledtest;
         } else if (mode.equals("countdown")) {

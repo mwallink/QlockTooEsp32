@@ -24,6 +24,7 @@
 #include "apps/fireworks.h"
 #include "apps/plasma.h"
 #include "apps/pong.h"
+#include "apps/snakegame.h"
 #include "apps/clock.h"
 #include "apps/countdown.h"
 #include "configservice.h"
@@ -177,6 +178,7 @@ void startNewYearCountdownIfDue() {
     case Mode::Fireworks:
     case Mode::Plasma:
     case Mode::Pong:
+    case Mode::Snake:
     case Mode::Ledtest:
     case Mode::Image:
       break;
@@ -283,6 +285,9 @@ void changeMode(qlocktoo::Mode mode) {
       break;
     case Mode::Pong:
       currentApp = new Pong();
+      break;
+    case Mode::Snake:
+      currentApp = new SnakeGame();
       break;
     default:
       return;
