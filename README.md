@@ -24,7 +24,7 @@ The header takes precedence over credentials configured through the web portal.
 Without it, the firmware tries credentials stored by QlockToo or by the ESP32;
 if it cannot connect, the setup access point becomes available.
 
-## Building for this clock
+## Building this clock
 
 The `live-qlocktoo` and `usb-qlocktoo` environments target the 114-pixel
 SK6812 layout on GPIO 25. Build the portal with `npm ci` and
@@ -40,6 +40,75 @@ checking the partition layout.** The upstream `partition_table.csv` changes
 the application and filesystem partitions; the partition table itself is not
 updated by an application-only OTA upload. Migrating may require USB flashing
 and backing up existing data.
+
+## Build and upload
+
+The clock has two separately uploaded parts:
+
+- **Firmware**: the C++ application in `src/` and `include/` (clock, animations,
+  Wi-Fi, API).
+- **Portal**: the web interface in `qlocktoo-portal/`. It is built with npm into
+  `qlocktoo-portal/dist/qlocktoo-portal/` and uploaded to the SPIFFS filesystem.
+
+Upload only the part that changed; when both changed, build the portal first,
+then upload the firmware, then the portal. `uploadfs` uploads whatever is in the
+`dist` folder, so always rebuild the portal before uploading it.
+
+Run the commands from the repository root. On Windows (PowerShell), use the
+PlatformIO executable directly:
+
+```powershell
+$pio = "$env:USERPROFILE\.platformio\penv\Scripts\pio.exe"
+```
+
+On macOS/Linux, use `pio` instead of `& $pio` in the commands below.
+
+### Firmware
+
+```powershell
+& $pio run -e live-qlocktoo              # build only
+& $pio run -e live-qlocktoo -t upload    # build and upload over Wi-Fi (OTA)
+```
+
+### Portal
+
+```powershell
+cd qlocktoo-portal
+npm ci                 # first time or after dependency changes
+npm run build:prod
+cd ..
+& $pio run -e live-qlocktoo -t uploadfs  # upload over Wi-Fi (OTA)
+```
+
+### USB
+
+Use USB for the first installation or when the partition table changes.
+Find the serial port, then use the `usb-qlocktoo` environment:
+
+```powershell
+& $pio device list
+& $pio run -e usb-qlocktoo -t upload   --upload-port COM5
+& $pio run -e usb-qlocktoo -t uploadfs --upload-port COM5
+```
+
+On macOS the port looks like `/dev/cu.usbserial-XXXX`. If the upload hangs at
+`Connecting...`, hold the BOOT button on the ESP32.
+
+### Wi-Fi (OTA) requirements
+
+The `live-qlocktoo` environment uploads to the clock at `upload_port` and pins
+the callback address with `--host_ip`/`--host_port` in `platformio.ini`.
+ArduinoOTA first sends a UDP invitation to the clock on port 3232; the clock
+then opens a TCP connection **back** to the computer on the host port (3233).
+Make sure that:
+
+- `--host_ip` is the IP address of the computer doing the upload;
+- the computer's firewall allows inbound TCP on port 3233 from the clock;
+- routers or VLAN rules allow TCP from the clock to the computer on port 3233.
+
+If the upload stops at `Waiting for device...` followed by
+`No response from device`, the clock accepted the update but could not connect
+back; check the firewall and router rules.
 
 FAQ:
 - error during compiling. Error in timelib include:  ...::tm not found
