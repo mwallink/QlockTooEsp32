@@ -10,7 +10,10 @@
 #include "Arduino.h"
 #include "ArduinoJson.h"
 #include "AsyncJson.h"
+#include <cmath>
 #include "apps/clock.h"
+#include "apps/timer.h"
+#include "apps/timerlogic.h"
 #include "apps/marquee.h"
 #include "apps/marqueefont.h"
 #include "transitions/effects.h"
@@ -36,6 +39,18 @@ static const char *collectBody(AsyncWebServerRequest *request, uint8_t *data, si
     if (index + len < total) return nullptr;
     buffer[total] = 0;
     return buffer;
+}
+
+static bool readTimerColor(JsonVariantConst value, HsbColor &color) {
+    if (!value.is<JsonObjectConst>()) return false;
+    JsonObjectConst object = value.as<JsonObjectConst>();
+    JsonVariantConst h = object["h"], s = object["s"], v = object["v"];
+    if (!h.is<float>() || !s.is<float>() || !v.is<float>()) return false;
+    const float hue = h.as<float>(), saturation = s.as<float>(), brightness = v.as<float>();
+    if (!std::isfinite(hue) || !std::isfinite(saturation) || !std::isfinite(brightness) ||
+        hue < 0 || hue > 1 || saturation < 0 || saturation > 1 || brightness < 0 || brightness > 1) return false;
+    color = HsbColor(hue, saturation, brightness);
+    return true;
 }
 
 Webinterface::Webinterface(int port) : server(AsyncWebServer(port)) {
@@ -235,6 +250,32 @@ void Webinterface::begin() {
             return;
         }
         Clock::simulateTransition(effect);
+        request->send(200, "application/json", "{ \"status\": \"success\" }");
+    });
+
+    server.on("/api/timer", HTTP_POST, [](AsyncWebServerRequest *request) {}, nullptr, [&](AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total) {
+        const char *body = collectBody(request, data, len, index, total);
+        if (!body) return;
+        StaticJsonDocument<512> jsonDoc;
+        if (DeserializationError::Ok != deserializeJson(jsonDoc, body)) {
+            request->send(400, "application/json", "{ \"status\": \"invalid json\" }");
+            return;
+        }
+        JsonVariantConst secondsValue = jsonDoc["seconds"];
+        if (!secondsValue.is<int>() || !timerlogic::validDuration(secondsValue.as<int>())) {
+            request->send(400, "application/json", "{ \"status\": \"invalid duration\" }");
+            return;
+        }
+        HsbColor minuteColor = ConfigService::MINUTE_COLOR;
+        HsbColor secondColor = ConfigService::CONFIG.clockConfig.colorWords;
+        if ((jsonDoc.containsKey("minuteColor") && !readTimerColor(jsonDoc["minuteColor"], minuteColor)) ||
+            (jsonDoc.containsKey("secondColor") && !readTimerColor(jsonDoc["secondColor"], secondColor))) {
+            request->send(400, "application/json", "{ \"status\": \"invalid color\" }");
+            return;
+        }
+        Timer::configure(secondsValue.as<int>(), minuteColor, secondColor);
+        Mode newMode = Mode::Timer;
+        xQueueOverwrite(xChangeAppQueue, &newMode);
         request->send(200, "application/json", "{ \"status\": \"success\" }");
     });
 

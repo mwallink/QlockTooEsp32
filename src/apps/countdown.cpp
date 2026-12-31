@@ -1,6 +1,7 @@
 #include "apps/countdown.h"
 #include <sys/time.h>
 #include <time.h>
+#include "apps/digitfont.h"
 #include "configservice.h"
 #include "display.h"
 #include "image.h"
@@ -11,33 +12,7 @@ extern QueueHandle_t xChangeAppQueue;
 
 namespace {
 constexpr int32_t COUNTDOWN_MS = 60 * 1000;
-constexpr int DIGIT_WIDTH = 4;
-constexpr int DIGIT_HEIGHT = 7;
 constexpr int DIGIT_BOTTOM_ROW = 2;
-
-// Top row first; per row the highest of the DIGIT_WIDTH bits is the leftmost column.
-constexpr uint8_t DIGITS[10][DIGIT_HEIGHT] = {
-    {0b0110, 0b1001, 0b1001, 0b1001, 0b1001, 0b1001, 0b0110},
-    {0b0010, 0b0110, 0b0010, 0b0010, 0b0010, 0b0010, 0b0111},
-    {0b0110, 0b1001, 0b0001, 0b0010, 0b0100, 0b1000, 0b1111},
-    {0b0110, 0b1001, 0b0001, 0b0110, 0b0001, 0b1001, 0b0110},
-    {0b0001, 0b0011, 0b0101, 0b1001, 0b1111, 0b0001, 0b0001},
-    {0b1111, 0b1000, 0b1110, 0b0001, 0b0001, 0b1001, 0b0110},
-    {0b0110, 0b1000, 0b1000, 0b1110, 0b1001, 0b1001, 0b0110},
-    {0b1111, 0b0001, 0b0010, 0b0010, 0b0100, 0b0100, 0b0100},
-    {0b0110, 0b1001, 0b1001, 0b0110, 0b1001, 0b1001, 0b0110},
-    {0b0110, 0b1001, 0b1001, 0b0111, 0b0001, 0b0001, 0b0110},
-};
-
-void drawDigit(Image &image, int digit, int left, HsbColor color) {
-    for (int row = 0; row < DIGIT_HEIGHT; row++) {
-        for (int column = 0; column < DIGIT_WIDTH; column++) {
-            if (DIGITS[digit][row] & (1 << (DIGIT_WIDTH - 1 - column))) {
-                image.setColor({(uint8_t)(left + column), (uint8_t)(DIGIT_BOTTOM_ROW + DIGIT_HEIGHT - 1 - row)}, color);
-            }
-        }
-    }
-}
 }
 
 std::string Countdown::name() {
@@ -78,10 +53,10 @@ void Countdown::showNumber(int number) {
     HsbColor color = ConfigService::CONFIG.clockConfig.colorWords;
     Image image;
     if (number >= 10) {
-        drawDigit(image, number / 10, 2, color);
-        drawDigit(image, number % 10, 2 + DIGIT_WIDTH + 1, color);
+        digitfont::drawDigit(image, number / 10, 2, DIGIT_BOTTOM_ROW, color);
+        digitfont::drawDigit(image, number % 10, 2 + digitfont::WIDTH + 1, DIGIT_BOTTOM_ROW, color);
     } else {
-        drawDigit(image, number, (Display::WIDTH - DIGIT_WIDTH) / 2 + 1, color);
+        digitfont::drawDigit(image, number, (Display::WIDTH - digitfont::WIDTH) / 2 + 1, DIGIT_BOTTOM_ROW, color);
     }
     Display::drawImage(image);
     Display::show();

@@ -128,10 +128,40 @@
       <button data-mode="pong">Pong</button>
       <button data-mode="snake">Snake</button>
     </div>
+    <h1>Timer</h1>
+    <form id="timer">
+      <div class="timer-fields">
+        <div class="timer-field">
+          <label for="timer-minutes">Minuten</label>
+          <div class="timer-stepper">
+            <button type="button" data-timer-field="minutes" data-timer-step="-1" aria-label="Minuten verminderen">−</button>
+            <input id="timer-minutes" name="minutes" type="number" min="0" max="39" step="1" value="0" required>
+            <button type="button" data-timer-field="minutes" data-timer-step="1" aria-label="Minuten verhogen">+</button>
+          </div>
+        </div>
+        <div class="timer-field">
+          <label for="timer-seconds">Seconden</label>
+          <div class="timer-stepper">
+            <button type="button" data-timer-field="seconds" data-timer-step="-1" aria-label="Seconden verminderen">−</button>
+            <input id="timer-seconds" name="seconds" type="number" min="0" max="59" step="1" value="0" required>
+            <button type="button" data-timer-field="seconds" data-timer-step="1" aria-label="Seconden verhogen">+</button>
+          </div>
+        </div>
+      </div>
+      <p>Maximaal 39 minuten.</p>
+      <details id="timer-minute-color"><summary>Kleur minuten</summary></details>
+      <details id="timer-second-color"><summary>Kleur seconden</summary></details>
+      <button type="submit" disabled>Start</button>
+    </form>
+    <div class="timer-presets">
+      <button type="button" data-timer-seconds="60">1 minuut</button>
+      <button type="button" data-timer-seconds="900">15 minuten</button>
+      <button type="button" data-timer-seconds="2340">39 minuten</button>
+    </div>
     <h1>Marquee</h1>
     <form id="marquee">
       <label>Tekst, toegestaan: A-Z, 0-9, spatie en ; : ) ( - _ = + ! ? &lt; &gt; @ # $ € &amp; { } <input name="text" maxlength="30" placeholder="Hallo :)" autocomplete="off" required></label>
-      <div id="marquee-picker" class="picker"></div>
+      <details id="marquee-color"><summary>Kleur</summary></details>
       <h2>Snelheid - Seconden per kolom</h2>
       <div class="speeds">
         <label><input type="radio" name="speed" value="slow" checked> 0,5</label>

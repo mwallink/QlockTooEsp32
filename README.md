@@ -41,6 +41,25 @@ the application and filesystem partitions; the partition table itself is not
 updated by an application-only OTA upload. Migrating may require USB flashing
 and backing up existing data.
 
+## Timer
+
+The portal's Fun section contains a timer. Enter minutes and seconds (from
+00:01 through 39:00), or use the 1-, 15-, or 39-minute buttons to start
+immediately. The outer matrix LEDs show the full minutes still to come,
+starting at the bottom left and continuing counterclockwise; the two central
+digits count down the current minute. Choose their colors separately in the
+timer form. Initially they use the clock's corner-minute and hour colors,
+respectively; selections are not saved and apply when the timer is started.
+At zero, `00` flashes ten times before the clock returns. Selecting another
+function cancels the timer.
+
+The timer can also be started with `POST /api/timer`, for example
+`{"seconds":320,"minuteColor":{"h":0,"s":1,"v":0.5},"secondColor":{"h":0.5,"s":1,"v":0.5}}`.
+The duration must be an integer from 1 to 2340 seconds. Both colors are
+optional HSV objects with `h`, `s` and `v` values from 0 to 1; when omitted,
+the clock's corner-minute and word colors are used for compatibility.
+Invalid requests return HTTP 400.
+
 ## Marquee
 
 The portal's Fun section has a Marquee form: enter up to 30 characters

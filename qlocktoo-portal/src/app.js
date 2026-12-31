@@ -15,16 +15,27 @@ const pickers = {};
 let saving = false;
 let pending = null;
 
+function createColorPicker(details, options = {}) {
+  const holder = document.createElement("div");
+  holder.className = "picker";
+  details.append(holder);
+  const swatch = document.createElement("i");
+  swatch.className = "swatch";
+  details.querySelector("summary").append(swatch);
+  const picker = new iro.ColorPicker(holder, { width: 240, wheelLightness: false, ...options });
+  swatch.style.background = picker.color.hexString;
+  picker.on("color:change", (color) => (swatch.style.background = color.hexString));
+  return picker;
+}
+
+function pickerPayload(picker) {
+  const { h, s, v } = picker.color.hsv;
+  return { h: h / 360, s: s / 100, v: v / 100 };
+}
+
 function createPickers() {
   for (const details of document.querySelectorAll("[data-color]")) {
-    const holder = document.createElement("div");
-    holder.className = "picker";
-    details.append(holder);
-    const swatch = document.createElement("i");
-    swatch.className = "swatch";
-    details.querySelector("summary").append(swatch);
-    const picker = new iro.ColorPicker(holder, { width: 240, wheelLightness: false });
-    picker.on("color:change", (color) => (swatch.style.background = color.hexString));
+    const picker = createColorPicker(details);
     picker.on("input:change", () => {
       if (details.dataset.color === "all") {
         for (const key of COLOR_KEYS) pickers[key].color.hsv = picker.color.hsv;
@@ -176,6 +187,97 @@ async function loadNetwork() {
   submitButton.disabled = true;
 }
 
+let timerPickerPromise = null;
+
+function ensureTimerPickers() {
+  if (!timerPickerPromise) {
+    timerPickerPromise = (async () => {
+      const config = await api("clock");
+      for (const color of [config?.colorMinutes, config?.colorHour]) {
+        if (!color || !["h", "s", "v"].every((key) => Number.isFinite(color[key]) && color[key] >= 0 && color[key] <= 1)) {
+          throw new Error("Klokkleuren ontbreken of zijn ongeldig");
+        }
+      }
+      const minute = createColorPicker(document.getElementById("timer-minute-color"));
+      const second = createColorPicker(document.getElementById("timer-second-color"));
+      minute.color.hsv = { h: config.colorMinutes.h * 360, s: config.colorMinutes.s * 100, v: config.colorMinutes.v * 100 };
+      second.color.hsv = { h: config.colorHour.h * 360, s: config.colorHour.s * 100, v: config.colorHour.v * 100 };
+      return { minute, second };
+    })().catch((error) => {
+      timerPickerPromise = null;
+      throw error;
+    });
+  }
+  return timerPickerPromise;
+}
+
+function reportTimerColorError(error) {
+  console.error(error);
+  alert("Timerkleuren laden mislukt");
+}
+
+ensureTimerPickers().catch(reportTimerColorError);
+
+const timerForm = document.getElementById("timer");
+const timerSubmit = timerForm.querySelector('button[type="submit"]');
+
+function timerDuration() {
+  if (!timerForm.checkValidity()) return null;
+  const minutes = Number(timerForm.elements.minutes.value);
+  const seconds = Number(timerForm.elements.seconds.value);
+  const total = minutes * 60 + seconds;
+  return total >= 1 && total <= 39 * 60 ? total : null;
+}
+
+function updateTimerSubmit() {
+  timerSubmit.disabled = timerDuration() === null;
+}
+
+timerForm.addEventListener("input", updateTimerSubmit);
+
+for (const button of timerForm.querySelectorAll("[data-timer-step]")) {
+  button.addEventListener("click", () => {
+    const field = timerForm.elements[button.dataset.timerField];
+    const current = field.value === "" ? 0 : Number(field.value);
+    if (!Number.isInteger(current)) return;
+    const next = current + Number(button.dataset.timerStep);
+    if (next < 0 || next > Number(field.max)) return;
+    const otherField = timerForm.elements[button.dataset.timerField === "minutes" ? "seconds" : "minutes"];
+    const other = otherField.value === "" ? NaN : Number(otherField.value);
+    const factor = button.dataset.timerField === "minutes" ? 60 : 1;
+    const otherFactor = button.dataset.timerField === "minutes" ? 1 : 60;
+    if (Number.isInteger(other) && next * factor + other * otherFactor > 39 * 60 && next > current) return;
+    field.value = String(next);
+    updateTimerSubmit();
+  });
+}
+
+async function startTimer(seconds) {
+  try {
+    const colors = await ensureTimerPickers();
+    const result = await api("timer", "POST", {
+      seconds,
+      minuteColor: pickerPayload(colors.minute),
+      secondColor: pickerPayload(colors.second),
+    });
+    if (result?.status !== "success") throw new Error(result?.status || "Onbekende fout");
+    for (const button of document.querySelectorAll("#fun .choices button")) button.classList.remove("active");
+  } catch (error) {
+    console.error(error);
+    alert("Timer starten mislukt");
+  }
+}
+
+timerForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const seconds = timerDuration();
+  if (seconds !== null) startTimer(seconds);
+});
+
+for (const button of document.querySelectorAll("[data-timer-seconds]")) {
+  button.addEventListener("click", () => startTimer(Number(button.dataset.timerSeconds)));
+}
+
 const marqueeForm = document.getElementById("marquee");
 const marqueeText = marqueeForm.elements.text;
 const marqueeSubmit = marqueeForm.querySelector("button");
@@ -194,10 +296,9 @@ marqueeText.addEventListener("input", () => {
 
 marqueeForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const { h, s, v } = marqueePicker.color.hsv;
   const result = await api("marquee", "POST", {
     text: marqueeText.value.toUpperCase(),
-    color: { h: h / 360, s: s / 100, v: v / 100 },
+    color: pickerPayload(marqueePicker),
     speed: marqueeForm.elements.speed.value,
   }).catch(console.error);
   if (result?.status !== "success") return alert("Marquee starten mislukt");
@@ -212,7 +313,8 @@ const screens = {
   },
   images: () => showGallery().catch(console.error),
   fun: () => {
-    if (!marqueePicker) marqueePicker = new iro.ColorPicker("#marquee-picker", { width: 220, wheelLightness: false, color: "#ff0000" });
+    if (!marqueePicker) marqueePicker = createColorPicker(document.getElementById("marquee-color"), { width: 220, color: "#ff0000" });
+    ensureTimerPickers().catch(reportTimerColorError);
   },
   settings: () => loadNetwork().catch(console.error),
 };

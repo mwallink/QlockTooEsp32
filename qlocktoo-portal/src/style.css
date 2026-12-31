@@ -124,6 +124,40 @@ form button {
   cursor: pointer;
 }
 form button:disabled { opacity: .4; cursor: default; }
+.timer-fields { display: flex; gap: 12px; }
+.timer-field { flex: 1; min-width: 0; }
+.timer-field label { margin-bottom: 6px; }
+.timer-stepper { display: flex; align-items: stretch; }
+#timer .timer-stepper input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  padding: 10px 4px;
+  text-align: center;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+#timer .timer-stepper input::-webkit-inner-spin-button,
+#timer .timer-stepper input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+#timer .timer-stepper button {
+  flex: 0 0 38px;
+  width: 38px;
+  padding: 0;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+}
+.timer-presets { display: flex; gap: 8px; margin: 12px 0; }
+.timer-presets button {
+  flex: 1;
+  padding: 12px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+}
 #marquee input[name=text] { text-transform: uppercase; }
 #marquee .speeds { display: flex; gap: 24px; margin-bottom: 16px; }
 #marquee .speeds label { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text); font-size: 16px; }
